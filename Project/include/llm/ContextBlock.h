@@ -32,6 +32,7 @@ namespace fig::llm
 		int turn = -1;
 		int ttl = 0;
 		fig::uuid responseId;
+		fig::uuid subMessageId;
 
 		inline int32_t length() const { return (int32_t)(tokens.size()); }
 		inline bool is_static() const { return flags.IsSet(ContextBlockFlag::Static); }

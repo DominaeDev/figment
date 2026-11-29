@@ -101,7 +101,7 @@ namespace fig::gui
 	template<typename T>
 	inline void CardListScreen<T>::OnChangedFolder(const fig::uuid& folderId)
 	{
-		fig::gui::PushEvent(UserEvent::ChangeAssetFolder, (fig::string)folderId );
+		fig::gui::PushEvent(UserEvent::ChangeAssetFolder, folderId );
 	}
 
 	template <typename T>
@@ -199,9 +199,9 @@ namespace fig::gui
 	{
 		if (IsUserEvent(event, UserEvent::ChangeAssetFolder))
 		{
-			if (auto folderId = GetEventText(event))
+			if (auto folderId = GetEventUUID(event); non_empty(folderId))
 			{
-				ChangeFolder(fig::uuid::from_str(*folderId));
+				ChangeFolder(folderId);
 				return EventResult::Handled;
 			}
 		}

@@ -53,6 +53,9 @@
 		<Attribute id="personality" type="text" break="true">
 			<Name>Personality</Name>
 		</Attribute>
+		<Attribute id="attitute" type="text">
+			<Name>Attitude</Name>
+		</Attribute>
 		<Attribute id="interests" type="list" visibility="private">
 			<Name>Interests</Name>
 		</Attribute>

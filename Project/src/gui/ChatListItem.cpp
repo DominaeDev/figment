@@ -60,6 +60,7 @@ namespace fig::gui
 		if (auto try_chat = Global::GetUserContent().Get<ChatInstance>(chatInstanceId))
 		{
 			auto& chatInstance = *try_chat;
+			_primaryCharacterId = chatInstance.characterIds[get_bot_index(Role::Bot1)];
 
 			if (auto try_log = Global::GetUserContent().Get<ChatLog>(chatLogId))
 			{
@@ -77,7 +78,6 @@ namespace fig::gui
 				}
 				else
 				{
-					_primaryCharacterId = chatInstance.characterIds[get_bot_index(Role::Bot1)];
 					_pMessage->SetText("(Empty)");
 				}
 
@@ -176,19 +176,19 @@ namespace fig::gui
 			menu.AddItem("Resume chat", Icon::NEW_CHAT)
 				.SetEnabled(bLLM)
 				.SetDelegate([this] {
-					PushEvent(UserEvent::ResumeChat, (fig::string)_chatLogId);
+					PushEvent(UserEvent::ResumeChat, _chatLogId);
 				});
 			menu.AddItem("Filter chats by this character")
 				.SetEnabled(not _primaryCharacterId.empty())
 				.SetDelegate([this]() {
 					auto flags = Global::GetUserSettings().GetChatListFilter();
-					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, &_primaryCharacterId);
+					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, _primaryCharacterId);
 				});
 			if constexpr (Debugging)
 			{
 				menu.AddItem("Debug chat")
 					.SetDelegate([this]() {
-						PushEvent(UserEvent::DebugChat, (fig::string)_chatLogId);
+						PushEvent(UserEvent::DebugChat, _chatLogId);
 					});
 			}
 
@@ -237,7 +237,7 @@ namespace fig::gui
 				.SetEnabled(not _primaryCharacterId.empty())
 				.SetDelegate([this]() {
 					auto flags = Global::GetUserSettings().GetChatListFilter();
-					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, &_primaryCharacterId);
+					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, _primaryCharacterId);
 				});
 
 			menu.AddItem("Unarchive", Icon::UNARCHIVE)

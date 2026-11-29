@@ -612,6 +612,7 @@ namespace fig::llm
 						.sequenceSlots { SequenceSlot::Shared },
 						.turn = message.turn,
 						.responseId = message.responseId,
+						.subMessageId = message.subMessageId,
 					});
 				}
 			}

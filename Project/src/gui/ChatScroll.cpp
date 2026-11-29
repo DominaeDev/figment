@@ -43,6 +43,8 @@ namespace fig::gui
 		{
 			pSession->GetPoller()->RegisterObserver(std::bind_front(&ChatScroll::OnMessage, this), std::bind_front(&ChatScroll::OnRemovedMessage, this));
 
+			ClearMessages();
+
 			// Add messages...
 			if (auto pLogger = pSession->GetLogger())
 			{

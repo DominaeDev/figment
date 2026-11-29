@@ -373,7 +373,7 @@ namespace fig::gui
 		}
 		if (IsUserEvent(event, UserEvent::LLMChatInitialized))
 		{
-			_pChatScroll->ClearMessages();
+//			_pChatScroll->ClearMessages();
 			auto pLLMInstance = Global::GetLLMInstance();
 			if (pLLMInstance and _pVariableList)
 			{

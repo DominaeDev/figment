@@ -234,6 +234,7 @@ namespace fig::llm
 		_contextState.TokenizeUncached(_pSession);
 
 		_contextState.LoadHistory(args.history, _pSession, toI(Constants::DefaultModelSettings::MaxResponseLength * 1.5));
+		RefreshActiveResponses();
 
 		auto pos_attn = _contextState.DecodeUncached();
 		if (not pos_attn.is_valid())
@@ -439,6 +440,7 @@ namespace fig::llm
 					.flags { ContextBlockFlag::Volatile },
 					.sequenceSlots { SequenceSlot::Shared }, //! @seq
 					.responseId {},
+					.subMessageId {},
 				});
 			}
 		}
@@ -964,6 +966,7 @@ namespace fig::llm
 					.sequenceSlots { SequenceSlot::Shared },
 					.turn = current_turn,
 					.responseId = responseId,
+					.subMessageId = subMessageId,
 				});
 			}
 		}
@@ -1548,6 +1551,7 @@ namespace fig::llm
 			block.Discard();
 			removedMsgs.push_back(RemovedMessage {
 				block.responseId,
+				block.subMessageId,
 				block.content,
 				block.role,
 			});
@@ -1560,18 +1564,47 @@ namespace fig::llm
 		}
 
 		// Remove any pre-response instructions for the removed turn
-		for (auto& block : blocks 
+		for (auto& block : blocks
 			| std::views::filter([min_turn](auto&& b) { return b.turn == min_turn and not b.is_discarded() and b.is_instruction(); }))
 		{
 			block.Discard();
 			removedMsgs.push_back(RemovedMessage {
 				block.responseId,
+				block.subMessageId,
 				block.content,
 				block.role,
 			});
 		}
-		_removedMessages.insert_range(std::end(_removedMessages), removedMsgs);
+
+		LockAndDo([this, &removedMsgs] {
+			_removedMessages.insert_range(std::end(_removedMessages), std::move(removedMsgs));
+		}, _resultMutex);
 		return removedMsgs;
+	}
+
+	std::vector<RemovedMessage> LLMInstance::EraseLastResponse()
+	{
+		if (!IsReadyAndAvailable())
+			return {};
+
+		int32_t eraseCount = 0;
+		{
+			std::unique_lock lock(_stateMutex, std::defer_lock);
+			if (!lock.try_lock_for(50ms))
+				return {};
+
+			auto& blocks = _contextState.GetBlocks();
+
+			for (auto& block : blocks | std::views::reverse)
+			{
+				if (block.is_discarded())
+					continue;
+				if (block.role == Role::User)
+					break;
+				eraseCount++;
+			}
+		}
+		return EraseMessages(eraseCount);
 	}
 
 	std::vector<RemovedMessage> LLMInstance::RollbackUserMessage()

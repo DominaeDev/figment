@@ -155,4 +155,7 @@ namespace fig
 		else
 			return std::format("{} B", bytes);
 	}
+
+	fig::string get_upper_character(fig::string_view text, size_t offset = 0uz);
+	fig::string get_lower_character(fig::string_view text, size_t offset = 0uz);
 }

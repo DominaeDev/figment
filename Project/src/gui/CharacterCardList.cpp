@@ -43,24 +43,24 @@ namespace fig::gui
 		menu.AddItem("Start a new chat", Icon::NEW_CHAT)
 			.SetEnabled(bLLM)
 			.SetDelegate([this, characterId] { 
-				PushEvent(UserEvent::StartChat, (fig::string)characterId); 
+				PushEvent(UserEvent::StartChat, characterId); 
 			});
 		menu.AddItem("Resume last chat")
 			.SetEnabled(bLLM && chatCount > 0)
 			.SetDelegate([this, characterId] { 
-				PushEvent(UserEvent::ResumeLastChatWith, (fig::string)characterId); 
+				PushEvent(UserEvent::ResumeLastChatWith, characterId); 
 			});
 		menu.AddItem("View all chats" + (chatCount > 0 ? std::format(" ({})", chatCount) : ""))
 			.SetEnabled(chatCount > 0)
 			.SetDelegate([this, characterId] { 
-				PushEvent(UserEvent::NavigateToChatList, &characterId); 
+				PushEvent(UserEvent::NavigateToChatList, characterId); 
 			});
 
 		if constexpr (Debugging)
 		{
 			menu.AddItem(std::format("Debug {}\u2026", pCharacterCard->GetName()))
 				.SetDelegate([this, characterId] {
-					PushEvent(UserEvent::DebugCharacter, (fig::string)characterId);
+					PushEvent(UserEvent::DebugCharacter, characterId);
 				});
 		}
 		

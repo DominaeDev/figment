@@ -12,6 +12,7 @@ namespace fig::data
 	public:
 		void SetTitle(const fig::string& title);
 		const fig::string& GetTitle() const noexcept { return _title; }
+
 		void AddMessage(ChatMessage&& message) noexcept;
 		void AddMessage(const ChatMessage& message) noexcept;
 		void RemoveMessage(const fig::uuid& subMessageId) noexcept;

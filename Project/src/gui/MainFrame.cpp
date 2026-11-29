@@ -452,20 +452,20 @@ namespace fig::gui
 
 		if (IsUserEvent(event, UserEvent::StartChat))
 		{
-			if (auto characterId = GetEventText(event))
-				StartNewChatWith(fig::uuid { *characterId });
+			if (auto characterId = GetEventUUID(event); non_empty(characterId))
+				StartNewChatWith(characterId);
 			return EventResult::Handled;
 		}
 		else if (IsUserEvent(event, UserEvent::ResumeChat))
 		{
-			if (auto chatLogId = GetEventText(event))
-				ResumeChat(fig::uuid { *chatLogId });
+			if (auto chatLogId = GetEventUUID(event); non_empty(chatLogId))
+				ResumeChat(chatLogId);
 			return EventResult::Handled;
 		}
 		else if (IsUserEvent(event, UserEvent::ResumeLastChatWith))
 		{
-			if (auto characterId = GetEventText(event))
-				ResumeLastChatWith(fig::uuid { *characterId });
+			if (auto characterId = GetEventUUID(event); non_empty(characterId))
+				ResumeLastChatWith(characterId);
 			return EventResult::Handled;
 		}
 		else if (IsUserEvent(event, UserEvent::Scrolling))
@@ -502,9 +502,8 @@ namespace fig::gui
 		else if (IsUserEvent(event, UserEvent::NavigateToChatList))
 		{
 			NavigateTo(ScreenType::ChatListing);
-			if (HasUserData1(event))
+			if (auto characterId = GetEventUUID(event); non_empty(characterId))
 			{
-				auto& characterId = GetUserData1<fig::uuid>(event);
 				bool bShowHidden = (bool)event.user.code;
 				GetScreen<ChatListingScreen>()->ShowChatsWith(characterId, bShowHidden);
 			}
@@ -553,9 +552,9 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::ImportCharacter))
 		{
-			if (auto fn = GetEventText(event))
+			if (auto filename = GetEventText(event))
 			{
-				auto paths = decode_csv(*fn)
+				auto paths = decode_csv(*filename)
 					| std::views::transform([](auto&& s) { return std::filesystem::u8path(s); })
 					| std::ranges::to<std::vector>();
 				
@@ -666,17 +665,17 @@ namespace fig::gui
 		{
 			if (IsUserEvent(event, UserEvent::DebugCharacter))
 			{
-				if (auto characterId = GetEventText(event))
+				if (auto characterId = GetEventUUID(event); non_empty(characterId))
 				{
-					DebugUtility::DebugCharacter(fig::uuid { *characterId });
+					DebugUtility::DebugCharacter(characterId);
 					return EventResult::Handled;
 				}
 			}
 			else if (IsUserEvent(event, UserEvent::DebugChat))
 			{
-				if (auto chatLogId = GetEventText(event))
+				if (auto chatLogId = GetEventUUID(event); non_empty(chatLogId))
 				{
-					DebugUtility::DebugChat(fig::uuid { *chatLogId });
+					DebugUtility::DebugChat(chatLogId);
 					return EventResult::Handled;
 				}
 			}

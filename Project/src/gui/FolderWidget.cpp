@@ -91,7 +91,7 @@ namespace fig::gui
 
 	static void NavigateToFolder(const fig::uuid& folderId)
 	{
-		PushEvent(UserEvent::ChangeAssetFolder, (fig::string)folderId);
+		PushEvent(UserEvent::ChangeAssetFolder, folderId);
 	}
 
 	fig::observer_ptr<ThemedButton> FolderWidget::CreateButton(fig::string_view label, const fig::uuid& folderId)
@@ -101,7 +101,7 @@ namespace fig::gui
 		pButton->SetBorderRenderer(nullptr);
 		pButton->SetTheme(ButtonThemes::TopBar);
 		pButton->SetFont(FontFace::Italic, 24);
-		pButton->SetDelegate([folderId] { PushEvent(UserEvent::ChangeAssetFolder, (fig::string)folderId); });
+		pButton->SetDelegate([folderId] { PushEvent(UserEvent::ChangeAssetFolder, folderId); });
 
 		if (auto pFont = pButton->GetFont())
 		{
@@ -177,7 +177,7 @@ namespace fig::gui
 					if (not empty_or_whitespace(value))
 					{
 						if (auto newFolder = Global::GetUserContent().CreateFolder(value, _folderType, _currentFolderId))
-							PushEvent(UserEvent::ChangeAssetFolder, (fig::string)(*newFolder).id);
+							PushEvent(UserEvent::ChangeAssetFolder, (*newFolder).id);
 					}
 				});
 				dlg.SetDefaultValue("New folder");
@@ -235,7 +235,7 @@ namespace fig::gui
 					{
 						fig::uuid parentFolderId = (*folder).parentId;
 						if (Global::GetUserContent().DeleteFolder(folderId))
-							PushEvent(UserEvent::ChangeAssetFolder, (fig::string)parentFolderId);
+							PushEvent(UserEvent::ChangeAssetFolder, parentFolderId);
 					}
 				}
 			});

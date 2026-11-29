@@ -4,7 +4,7 @@
 
 namespace fig
 {
-	TextEvaluationOptions DefaultTextEvalOptions { TextEvaluationOption::Unescape, TextEvaluationOption::CollapseWhitespace, TextEvaluationOption::CapitalizeFirst, TextEvaluationOption::CapitalizeSentences, TextEvaluationOption::FixPunctuation };
+	TextEvaluationOptions DefaultTextEvalOptions { TextEvaluationOption::Unescape, TextEvaluationOption::CollapseWhitespace, TextEvaluationOption::CapitalizeSentences, TextEvaluationOption::FixPunctuation };
 
 	struct TextSpan
 	{
@@ -234,21 +234,20 @@ namespace fig
 		return text;
 	}
 
-	static fig::string& capitalize_sentences(fig::string& text, bool bCapitalizeFirst)
+	static fig::string& capitalize_sentences(fig::string& text)
 	{
-		auto bCapitalize = bCapitalizeFirst;
-		for (size_t i = 0uz; i < text.size(); ++i)
+		for (auto sentence : split_sentences(text))
 		{
-			auto& ch = text[i];
-			if (bCapitalize and std::isalpha(static_cast<unsigned char>(ch)))
-			{
-				ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-				bCapitalize = false;
-			}
-			else if (ch == '.')
-			{
-				bCapitalize = true;
-			}
+			if (sentence.empty())
+				continue;
+
+			const char* pCursor = sentence.data();
+			size_t remaining = sentence.size();
+			char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+			size_t oldLength = pCursor - sentence.data();
+
+			if (auto ch = get_upper_character(sentence); non_empty(ch))
+				text.replace(0, oldLength, ch);
 		}
 		return text;
 	}
@@ -444,7 +443,7 @@ namespace fig
 		if (options.IsSet(TextEvaluationOption::Unescape))
 			unescape_inplace(text);
 		if (options.IsSet(TextEvaluationOption::CapitalizeSentences))
-			capitalize_sentences(text, options.IsSet(TextEvaluationOption::CapitalizeFirst));
+			capitalize_sentences(text);
 		return text;
 	}
 }

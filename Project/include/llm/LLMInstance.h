@@ -32,6 +32,7 @@ namespace fig::llm
 	struct RemovedMessage
 	{
 		fig::uuid responseId;
+		fig::uuid subMessageId;
 		fig::string content;
 		fig::chat::Role role;
 	};
@@ -79,6 +80,7 @@ namespace fig::llm
 		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0);
 		bool Instruct(fig::string instructions);
 		std::vector<RemovedMessage> EraseMessages(int numMessages = 1);
+		std::vector<RemovedMessage> EraseLastResponse();
 		std::vector<RemovedMessage> RollbackUserMessage();
 
 		bool ResetChat(int seed = -1);

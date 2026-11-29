@@ -15,8 +15,9 @@ namespace fig::chat
 		~ChatLogger();
 
 		bool Load();
-		bool Save() const;
+		bool Save();
 		const std::vector<fig::data::ChatMessage>& GetLogMessages() const noexcept;
+		bool IsModified() const { return _bModified; }
 
 	private:
 		void OnMessage(const MessagePoller::Message& piece);
@@ -27,5 +28,6 @@ namespace fig::chat
 		fig::data::ChatLog _log {};
 		fig::observer_ptr<ChatSession> _pSession;
 		uint32_t _pollerId {};
+		bool _bModified {};
 	};
 }

@@ -29,18 +29,6 @@ namespace fig::chat
 		{
 			// Init log
 			_log.SetTitle(session.GetStaging().GetStoryTitle());
-
-			if constexpr (Disabled) //! Participants could potentially change
-			{
-				for (int32_t i = 0; i < MaxBots(); ++i)
-				{
-					Role role = bot_from_index(i);
-					if (session.GetStaging().HasCharacterInRole(role))
-						_log.AddSearchTerm(session.GetNameOf(role));
-				}
-				if (session.GetStaging().HasCharacterInRole(Role::User))
-					_log.AddSearchTerm(session.GetNameOf(Role::User));
-			}
 		}
 	}
 
@@ -65,12 +53,14 @@ namespace fig::chat
 				.msgType = piece.msgType,
 				.content = fig::string { ChatFormatter::Unwrap(piece.content) },
 			});
+			_bModified = true;
 		}
 	}
 
 	void ChatLogger::OnRemovedMessage(const MessagePoller::RemovedMessage& removed)
 	{
 		_log.RemoveMessage(removed.subMessageId);
+		_bModified = true;
 	}
 
 	bool ChatLogger::Load()
@@ -81,10 +71,14 @@ namespace fig::chat
 			return false;
 		}
 
-		return Global::GetUserContent().LoadXmlAsset(_assetId, _log);
+		if (not Global::GetUserContent().LoadXmlAsset(_assetId, _log))
+			return false;
+
+		_bModified = false;
+		return true;
 	}
 
-	bool ChatLogger::Save() const
+	bool ChatLogger::Save()
 	{
 		if (not Global::IsSignedIn())
 		{
@@ -95,7 +89,11 @@ namespace fig::chat
 			return false;
 
 		// Write
-		return Global::GetUserContent().UpdateAsset(_assetId, _log);
+		if (not Global::GetUserContent().UpdateAsset(_assetId, _log))
+			return false;
+
+		_bModified = false;
+		return true;
 	}
 
 	const std::vector<fig::data::ChatMessage>& ChatLogger::GetLogMessages() const noexcept

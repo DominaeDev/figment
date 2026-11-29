@@ -155,6 +155,15 @@ namespace fig::gui
 		return std::move(text);
 	}
 
+	inline fig::uuid GetEventUUID(fig::event& event) noexcept 
+	{ 
+		if (auto id = GetEventText(event))
+		{
+			return fig::uuid { *id };
+		}
+		return {};
+	}
+
 	extern bool IsBroadcastEvent(fig::event& event);
 
 	inline void PushEvent(UserEvent eventType, int32_t code = 0)
@@ -219,6 +228,23 @@ namespace fig::gui
 		event.type = SDLUserEvent(eventType);
 		event.user.code = code;
 		event.user.data1 = new fig::string(text);
+		SDL_PushEvent(&event);
+	}
+
+	inline void PushEvent(UserEvent eventType, fig::uuid id)
+	{
+		fig::event event {};
+		event.type = SDLUserEvent(eventType);
+		event.user.data1 = new fig::string((fig::string)id);
+		SDL_PushEvent(&event);
+	}
+
+	inline void PushEvent(UserEvent eventType, int32_t code, fig::uuid id)
+	{
+		fig::event event {};
+		event.type = SDLUserEvent(eventType);
+		event.user.code = code;
+		event.user.data1 = new fig::string((fig::string)id);
 		SDL_PushEvent(&event);
 	}
 

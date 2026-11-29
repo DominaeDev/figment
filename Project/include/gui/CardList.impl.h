@@ -356,7 +356,7 @@ namespace fig::gui
 						if (auto newFolder = Global::GetUserContent().CreateFolder(value, folderType, _currentFolderId))
 						{
 							MoveCardToFolder(assetId, (*newFolder).id);
-							PushEvent(UserEvent::ChangeAssetFolder, (fig::string)(*newFolder).id);
+							PushEvent(UserEvent::ChangeAssetFolder, (*newFolder).id);
 						}
 						else
 						{

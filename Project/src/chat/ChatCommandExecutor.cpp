@@ -156,7 +156,7 @@ namespace fig::chat
 
 	static bool cmdRedoResponse(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		auto removedMsgs = ctx.pLLM->EraseMessages(1);
+		auto removedMsgs = ctx.pLLM->EraseLastResponse();
 		if (removedMsgs.empty())
 			return false;
 

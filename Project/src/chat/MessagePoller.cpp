@@ -82,10 +82,8 @@ namespace fig::chat
 			}
 		}
 
-		if (modifiedMessages.empty() and removedMessages.empty())
+		if (modifiedMessages.empty() and removedMessages.empty() and removedMsgs.empty())
 			return;
-
-		std::ranges::sort(removedMessages, std::ranges::greater());
 
 		// Notify observers
 		for (auto& observer : _observers)
@@ -101,9 +99,8 @@ namespace fig::chat
 
 			if (auto& fnDelegate = observer.second.fnOnRemovedMessage)
 			{
-				for (auto index : removedMessages)
+				for (const auto& message : removedMsgs)
 				{
-					const auto& message = _messages[index];
 					fnDelegate(RemovedMessage {
 						.responseId = message.responseId,
 						.subMessageId = message.subMessageId,
@@ -111,6 +108,8 @@ namespace fig::chat
 				}
 			}
 		}
+
+		std::ranges::sort(removedMessages, std::ranges::greater());
 
 		for (auto index : removedMessages)
 		{

@@ -1496,4 +1496,73 @@ namespace fig
 		return text;
 	}
 
+	static char32_t ToUpperCodepoint(char32_t codepoint)
+	{
+		if (codepoint >= 'a' && codepoint <= 'z')
+			return codepoint - 32;
+		if (codepoint >= 0xE0 && codepoint <= 0xFE && codepoint != 0xF7)
+			return codepoint - 32;
+		if (codepoint >= 0x3B1 && codepoint <= 0x3C9 && codepoint != 0x3C2)
+			return codepoint - 32;
+		if (codepoint >= 0x430 && codepoint <= 0x44F)
+			return codepoint - 32;
+		if (codepoint >= 0x450 && codepoint <= 0x45F)
+			return codepoint - 80;
+		return codepoint;
+	}
+
+	char32_t ToLowerCodepoint(char32_t codepoint)
+	{
+		if (codepoint >= 'A' && codepoint <= 'Z')
+			return codepoint + 32;
+		if (codepoint >= 0xC0 && codepoint <= 0xDE && codepoint != 0xD7)
+			return codepoint + 32;
+		if (codepoint >= 0x391 && codepoint <= 0x3A9 && codepoint != 0x3A2)
+			return codepoint + 32;
+		if (codepoint >= 0x410 && codepoint <= 0x42F)
+			return codepoint + 32;
+		if (codepoint >= 0x400 && codepoint <= 0x40F)
+			return codepoint + 80;
+		return codepoint;
+	}
+
+	fig::string get_upper_character(fig::string_view text, size_t offset)
+	{
+		if (text.empty() or offset >= text.size())
+			return {};
+
+		const char* pCursor = text.data() + offset;
+		size_t remaining = text.size() - offset;
+		char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+		if (codepoint == 0 || codepoint == SDL_INVALID_UNICODE_CODEPOINT)
+			return {};
+
+		if (auto upper = ToUpperCodepoint(codepoint); upper != codepoint)
+		{
+			char buffer[4];
+			char* pEnd = SDL_UCS4ToUTF8(upper, buffer);
+			return fig::string(buffer, pEnd - buffer);
+		}
+		return {};
+	}
+
+	fig::string get_lower_character(fig::string_view text, size_t offset)
+	{
+		if (text.empty() or offset >= text.size())
+			return {};
+
+		const char* pCursor = text.data() + offset;
+		size_t remaining = text.size() - offset;
+		char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+		if (codepoint == 0 || codepoint == SDL_INVALID_UNICODE_CODEPOINT)
+			return {};
+
+		if (auto lower = ToLowerCodepoint(codepoint); lower != codepoint)
+		{
+			char buffer[4];
+			char* pEnd = SDL_UCS4ToUTF8(lower, buffer);
+			return fig::string(buffer, pEnd - buffer);
+		}
+		return {};
+	}
 }
