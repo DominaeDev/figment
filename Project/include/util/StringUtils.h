@@ -58,6 +58,8 @@ namespace fig
 
 	bool is_whitespace(char ch) noexcept;
 	bool is_punctuation(char ch) noexcept;
+	bool is_whitespace(char32_t ch) noexcept;
+	bool is_punctuation(char32_t ch) noexcept;
 	bool empty_or_whitespace(fig::string_view s) noexcept;
 	bool empty_or_whitespace(const fig::wstring& s) noexcept;
 	bool begins_with(const fig::string& str, const fig::string& prefix, bool ignore_case = false);

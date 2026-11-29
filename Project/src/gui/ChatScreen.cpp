@@ -28,6 +28,7 @@
 #include "llm/LLMBackend.h"
 #include "llm/LLMInstance.h"
 #include "llm/LLMUtility.h"
+#include "llm/ChatOrchestrator.h"
 #include "text/TextEvaluator.h"
 
 using namespace fig::llm;
@@ -113,7 +114,7 @@ namespace fig::gui
 
 	void ChatScreen::OnUpdate(float fElapsed)
 	{
-		if (_bStartedChat)
+/*		if (_bStartedChat)
 		{
 			_bStartedChat = false;
 			if (_pSession->GetOptions().flags.IsSet(ChatOptions::Flag::GreetUser))
@@ -122,7 +123,7 @@ namespace fig::gui
 				if (pLLM)
 					pLLM->GreetUser();
 			}
-		}
+		}*/
 
 #if ENABLE_AUTO_CHAT
 		if (_bAutoChat) 
@@ -137,12 +138,9 @@ namespace fig::gui
 
 	void ChatScreen::StartChat(const fig::chat::ChatStaging& staging, fig::uuid chatInstanceId, fig::uuid chatLogId)
 	{
+		/*
 		_pSession = std::make_shared<fig::chat::ChatSession>();
 		_pSession->Initialize(staging, Constants::LLM::DefaultChatOptions, chatInstanceId, chatLogId);
-
-		_pChatScroll->SetSession(_pSession);
-		_pInfoPanel->SetSession(*_pSession);
-		_pBackground->SetSession(*_pSession);
 
 		queue_clear(_commandQueue);
 
@@ -161,11 +159,12 @@ namespace fig::gui
 		else
 		{
 			LogLn("Failed to initialize chat");
-		}
+		}*/
 	}
 
 	void ChatScreen::ResumeChat(const fig::chat::ChatStaging& staging, fig::uuid chatInstanceId, fig::uuid chatLogId)
 	{
+		/*
 		ChatOptions options = Constants::LLM::DefaultChatOptions; 
 		options.flags.Unset(ChatOptions::Flag::GreetUser); // Don't greet
 
@@ -193,7 +192,7 @@ namespace fig::gui
 		else
 		{
 			LogLn("Failed to initialize chat");
-		}
+		}*/
 	}
 	
 	void ChatScreen::SetStatusBar(fig::string_view message)
@@ -373,7 +372,6 @@ namespace fig::gui
 		}
 		if (IsUserEvent(event, UserEvent::LLMChatInitialized))
 		{
-//			_pChatScroll->ClearMessages();
 			auto pLLMInstance = Global::GetLLMInstance();
 			if (pLLMInstance and _pVariableList)
 			{
@@ -384,16 +382,10 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::LLMChatUnloaded))
 		{
-			_pSession.reset();
 			_pBackground->Reset();
-		}
-		else if (IsUserEvent(event, UserEvent::LLMModelLoaded))
-		{
-//			StartChat();
 		}
 		else if (IsUserEvent(event, UserEvent::LLMModelUnloaded))
 		{
-			_pSession.reset();
 			_pBackground->Reset();
 			if (_pVariableList)
 				_pVariableList->SetVisible(false);
@@ -421,6 +413,16 @@ namespace fig::gui
 				ShowOverlayButtons(true);
 			}
 		}
+		else if (IsUserEvent(event, UserEvent::ChatSessionStarted))
+		{
+			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+			{
+				_pChatScroll->SetSession(pSession);
+				_pInfoPanel->SetSession(*pSession);
+				_pBackground->SetSession(*pSession);
+			}
+			return EventResult::Continue;
+		}
 
 		return Screen::OnEvent(event);
 	}
@@ -441,10 +443,12 @@ namespace fig::gui
 
 	void ChatScreen::ShowBackgroundSettings()
 	{
-		ShowOverlayButtons(false);
-
-		auto pPopOver = new BackgroundSettingsPopOver(GetOwnerFrame(), _pSession.get(), _pBackground, _pBehindChat);
-		_popOverId = pPopOver->Show(fig::point { _pInfoPanel->GetAbsoluteX() - pPopOver->GetWidth() - 4, 4 });
+		if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+		{
+			ShowOverlayButtons(false);
+			auto pPopOver = new BackgroundSettingsPopOver(GetOwnerFrame(), pSession.get(), _pBackground, _pBehindChat);
+			_popOverId = pPopOver->Show(fig::point { _pInfoPanel->GetAbsoluteX() - pPopOver->GetWidth() - 4, 4 });
+		}
 	}
 
 	void ChatScreen::ShowVoiceSettings()

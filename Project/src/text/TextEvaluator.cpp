@@ -236,7 +236,8 @@ namespace fig
 
 	static fig::string& capitalize_sentences(fig::string& text)
 	{
-		for (auto sentence : split_sentences(text))
+		auto sentences = split_sentences(text) | std::views::reverse | std::ranges::to<std::vector>();
+		for (auto sentence : sentences)
 		{
 			if (sentence.empty())
 				continue;
@@ -244,10 +245,14 @@ namespace fig
 			const char* pCursor = sentence.data();
 			size_t remaining = sentence.size();
 			char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+			
+			size_t offset = sentence.data() - text.data();
 			size_t oldLength = pCursor - sentence.data();
 
 			if (auto ch = get_upper_character(sentence); non_empty(ch))
-				text.replace(0, oldLength, ch);
+			{
+				text.replace(offset, oldLength, ch);
+			}
 		}
 		return text;
 	}

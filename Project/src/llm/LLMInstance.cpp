@@ -248,6 +248,9 @@ namespace fig::llm
 		SetReadyState(ReadyState::Ready);
 		_pStatus->EmitSignal(LLMStatusEvent::ChatInitialized);
 
+		if (_options.flags.IsSet(ChatOptions::Flag::GreetUser))
+			GreetUser();
+
 		return true;
 	}
 

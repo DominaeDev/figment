@@ -22,6 +22,7 @@
 #include "llm/LLMBackend.h"
 #include "llm/LLMInstance.h"
 #include "llm/LLMUtility.h"
+#include "llm/ChatOrchestrator.h"
 #include "data/ModelSettings.h"
 #include "data/ChatInstance.h"
 #include "tts/TTSBackend.h"
@@ -328,7 +329,6 @@ namespace fig::gui
 		if (backend.IsInitialized())
 		{
 			backend.Shutdown();
-			SetStatusBar(fig::strings::Status::ModelUnloaded);
 		}
 	}
 
@@ -467,6 +467,11 @@ namespace fig::gui
 			if (auto characterId = GetEventUUID(event); non_empty(characterId))
 				ResumeLastChatWith(characterId);
 			return EventResult::Handled;
+		}
+		else if (IsUserEvent(event, UserEvent::ChatSessionStarted))
+		{
+			NavigateTo(ScreenType::Chat);
+			// Do not return here
 		}
 		else if (IsUserEvent(event, UserEvent::Scrolling))
 		{
@@ -777,159 +782,32 @@ namespace fig::gui
 		for (auto& kvp : _screensByType)
 		{
 			Screen* pScreen = kvp.second;
-			result = std::max(result, pScreen->ProcessEvent(event));
-			if (result == EventResult::Handled)
+			if (result = std::max(result, pScreen->ProcessEvent(event)); result == EventResult::Handled)
 				return EventResult::Handled;
 		}
+
+		// Pass to chat orchestrator
+		if (result = std::max(result, Global::GetChatOrchestrator().ProcessEvent(event)); result == EventResult::Handled)
+			return EventResult::Handled;
 
 		return result;
 	}
 
 	bool MainFrame::StartNewChatWith(const fig::uuid& characterId)
 	{
-		if (auto character = Global::GetUserContent().Get<Character>(characterId))
-		{
-			// Preload speech model
-			Global::GetTTSBackend().UnloadDesignModels(); // jic
-			if (Global::GetUserSettings().GetBool(UserSetting::TTS::Warmup))
-			{
-				auto _discarded = Global::GetTTSBackend().Speak(characterId, ".");
-			}
-
-			PromptScaffold scaffold;
-			if (!Success(scaffold.LoadFromXml(fig::path(Constants::Paths::PromptScaffold))))
-				return false;
-
-			Scenario scenario;
-			fig::uuid scenarioId;
-			if (auto try_scenario = Global::GetUserContent().GetCharacterScenario(characterId))
-			{
-				scenario = (*try_scenario).instance;
-				scenarioId = (*try_scenario).assetId;
-			}
-			else
-			{
-				if (!Success(scenario.LoadFromXml(fig::path(Constants::Paths::DefaultScenario))))
-					return false;
-			}
-
-			World world {};
-			fig::uuid worldId {};
-			if (auto try_world = Global::GetUserContent().GetDefaultWorld())
-			{
-				world = (*try_world).instance;
-				worldId = (*try_world).assetId;
-			}
-
-			ChatStaging staging(scenario, scenarioId, world, worldId, scaffold, Constants::LLM::DefaultChatOptions);
-
-			if (!staging.AddCharacter(Role::Bot1, characterId, character.value()))
-				return false;
-
-			if (auto try_user = Global::GetUserContent().GetDefaultUserPersona())
-				staging.AddCharacter(Role::User, (*try_user).assetId, (*try_user).instance);
-			else
-				staging.AddCharacter(Role::User, {}, UserPersona::CreateDefaultUser());
-
-			// Create instance
-			auto [chatInstanceId, chatLogId] = Global::GetUserContent().CreateChat(staging);  
-
-			NavigateTo(ScreenType::Chat);
-			auto pChatScreen = GetScreen<ChatScreen>();
-			pChatScreen->StartChat(staging, chatInstanceId, chatLogId);
-			return true;
-		}
-		return false;
+		return Global::GetChatOrchestrator().StartNewCharacterChat(characterId) == fig::llm::ChatError::NoError;
 	}
 	
 	bool MainFrame::ResumeLastChatWith(const fig::uuid& characterId)
 	{
 		if (auto lastChat = Global::GetUserContent().FindLastChatLogWith(characterId))
-			return ResumeChat((*lastChat).parent_id, (*lastChat).id);
+			return ResumeChat((*lastChat).id);
 		return false;
 	}
 
 	bool MainFrame::ResumeChat(const fig::uuid& chatLogId)
 	{
-		if (auto try_chat = Global::GetUserContent().GetAssets().FindAsset(chatLogId, AssetType::Chat, ChatAssetType::Log))
-			return ResumeChat((*try_chat).parent_id, (*try_chat).id);
-		return false;
-	}
-
-	bool MainFrame::ResumeChat(const fig::uuid& chatInstanceId, const fig::uuid& chatLogId)
-	{
-		if (auto try_chat = Global::GetUserContent().Get<ChatInstance>(chatInstanceId))
-		{
-			auto& chatInstance = *try_chat;
-			auto& primaryCharacterId = chatInstance.characterIds[0];
-
-			// Preload speech model
-			Global::GetTTSBackend().UnloadDesignModels(); // jic
-			if (Global::GetUserSettings().GetBool(UserSetting::TTS::Warmup))
-			{
-				auto _discarded = Global::GetTTSBackend().Speak(primaryCharacterId, ".");
-			}
-
-			PromptScaffold scaffold;
-			if (!Success(scaffold.LoadFromXml(fig::path(Constants::Paths::PromptScaffold))))
-				return false;
-
-			Scenario scenario;
-			fig::uuid scenarioId;
-			if (auto try_scenario = Global::GetUserContent().Get<Scenario>(chatInstance.scenarioId))
-			{
-				scenario = (*try_scenario);
-				scenarioId = chatInstance.scenarioId;
-			}
-			else
-			{
-				if (!Success(scenario.LoadFromXml(fig::path(Constants::Paths::DefaultScenario))))
-					return false;
-			}
-
-			World world {};
-			fig::uuid worldId {};
-			if (auto try_world = Global::GetUserContent().Get<World>(chatInstance.worldId))
-			{
-				world = (*try_world);
-				worldId = chatInstance.worldId;
-			}
-			else if (auto try_world = Global::GetUserContent().GetDefaultWorld())
-			{
-				world = (*try_world).instance;
-				worldId = (*try_world).assetId;
-			}
-
-			ChatStaging staging(scenario, scenarioId, world, worldId, scaffold, Constants::LLM::DefaultChatOptions);
-
-			// Add characters
-			for (size_t i = 0uz; i < chatInstance.characterIds.size() and i < MaxBots(); ++i)
-			{
-				auto& characterId = chatInstance.characterIds[i];
-				if (auto character = Global::GetUserContent().Get<Character>(characterId))
-				{
-					if (!staging.AddCharacter(bot_from_index(i), characterId, character.value()))
-						return false;
-				}
-				else 
-					return false; // Error: Missing character
-			}
-
-			// Add user
-			if (auto try_user = Global::GetUserContent().Get<UserPersona>(chatInstance.userId))
-				staging.AddCharacter(Role::User, chatInstance.userId, *try_user);
-			else if (auto try_user = Global::GetUserContent().GetDefaultUserPersona())
-				staging.AddCharacter(Role::User, (*try_user).assetId, (*try_user).instance);
-			else
-				staging.AddCharacter(Role::User, {}, UserPersona::CreateDefaultUser());
-
-			// Create instance
-			NavigateTo(ScreenType::Chat);
-			auto pChatScreen = GetScreen<ChatScreen>();
-			pChatScreen->ResumeChat(staging, chatInstanceId, chatLogId);
-			return true;
-		}
-		return false;
+		return Global::GetChatOrchestrator().ResumeChat(chatLogId) == fig::llm::ChatError::NoError;
 	}
 
 	void MainFrame::ChangeColorTheme(ColorTheme theme, bool bTransition)

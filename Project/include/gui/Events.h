@@ -47,7 +47,7 @@ namespace fig::gui
 		DebugCharacter,
 		DebugChat,
 
-		/* Broadcast events */
+		/* Broadcast events (passed to all screens, including inactive ones) */
 
 		LLMStatusUpdate,
 		LLMModelLoading,
@@ -72,6 +72,8 @@ namespace fig::gui
 		StopTextInput,
 		ColorThemeChanged,
 		UserSettingsChanged,
+		ChatSessionStarting,
+		ChatSessionStarted,
 		
 		TTSServerStarted,
 		TTSServerLoadingModel,

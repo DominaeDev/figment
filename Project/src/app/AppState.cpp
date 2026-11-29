@@ -6,9 +6,9 @@
 #include "gui/Window.h"
 #include "gui/Events.h"
 #include "gui/GUITypes.h"
-#include "gui/GUITypes.h"
 #include "llm/LLMBackend.h"
 #include "llm/LLMStatus.h"
+#include "llm/ChatOrchestrator.h"
 #include "app/Constants.h"
 #include <SDL3/SDL.h>
 #include <cassert>
@@ -84,6 +84,7 @@ namespace fig
 		// Init LLM
 		pLLMBackend = std::make_shared<LLMBackend>();
 		pLLMBackend->RegisterObserver(BackendSignalHandler);
+		pChatOrchestrator = std::make_unique<ChatOrchestrator>();
 
 		// Init Audio
 		pAudioManager = std::make_unique<AudioManager>();
@@ -95,17 +96,18 @@ namespace fig
 
 	void Global::State::Release()
 	{
+		pTTSBackend.reset();
+		pAudioManager.reset();
+		pChatOrchestrator.reset();
 		if (pLLMBackend)
 			pLLMBackend->Shutdown();
 		pLLMBackend.reset();
 		pLLMInstance.reset();
 
-		pMainWindow.reset();
-		pTTSBackend.reset();
-		pMacroProvider.reset();
-		pAudioManager.reset();
-		pUserManager.reset();
 		pPackageManager.reset();
+		pMainWindow.reset();
+		pMacroProvider.reset();
+		pUserManager.reset();
 
 		if (pAppSettings)
 			pAppSettings->Save();
@@ -228,6 +230,12 @@ namespace fig
 	{
 		assert(__appState);
 		return __appState->pUserManager.get()->GetSettings();
+	}
+	
+	fig::llm::ChatOrchestrator& Global::GetChatOrchestrator()
+	{
+		assert(__appState);
+		return *(__appState->pChatOrchestrator.get());
 	}
 
 	std::weak_ptr<fig::text::MacroProvider> Global::GetMacroProvider()

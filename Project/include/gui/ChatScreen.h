@@ -66,7 +66,6 @@ namespace fig::gui
 		bool _bStartedChat = false; // Used to trigger greeting
 
 		fig::chat::ParsedChatCommandQueue _commandQueue;
-		std::shared_ptr<fig::chat::ChatSession> _pSession;
 
 		int32_t _popOverId {};
 

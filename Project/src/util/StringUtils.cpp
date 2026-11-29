@@ -149,6 +149,24 @@ namespace fig
 		return std::ispunct(static_cast<unsigned char>(ch));
 	}
 
+	bool is_whitespace(char32_t codepoint) noexcept
+	{
+		if (codepoint == ' ' or (codepoint >= '\t' and codepoint <= '\r'))
+			return true;
+		if (codepoint == 0x85 or codepoint == 0xA0 or codepoint == 0x1680 or codepoint == 0x3000)
+			return true;
+		return (codepoint >= 0x2000 and codepoint <= 0x200A) or codepoint == 0x2028 or codepoint == 0x2029 or codepoint == 0x202F or codepoint == 0x205F;
+	}
+
+	bool is_punctuation(char32_t codepoint) noexcept
+	{
+		if (codepoint < 0x80)
+			return (codepoint >= '!' and codepoint <= '/') or (codepoint >= ':' and codepoint <= '@') or (codepoint >= '[' and codepoint <= '`') or (codepoint >= '{' and codepoint <= '~');
+		if (codepoint == 0xA1 or codepoint == 0xA7 or codepoint == 0xAB or codepoint == 0xB6 or codepoint == 0xB7 or codepoint == 0xBB or codepoint == 0xBF)
+			return true;
+		return (codepoint >= 0x2010 and codepoint <= 0x2027) or (codepoint >= 0x2030 and codepoint <= 0x205E) or (codepoint >= 0x3001 and codepoint <= 0x3003);
+	}
+
 	fig::string lcase(const fig::string& str)
 	{
 		wstring s = from_utf8(str);
@@ -448,29 +466,43 @@ namespace fig
 		};
 
 		auto preceding_word = [](fig::string_view text, size_t position) -> fig::string_view {
-			size_t pos_word = position;
+			const char* pText = text.data();
+			const char* pWord = pText + position;
 
-			while (pos_word > 0 and (std::isalnum(static_cast<unsigned char>(text[pos_word - 1])) or text[pos_word - 1] == '.'))
-				--pos_word;
+			while (pWord > pText)
+			{
+				const char* pPrevious = pWord;
+				char32_t codepoint = SDL_StepBackUTF8(pText, &pPrevious);
+				if (codepoint != '.' and (is_whitespace(codepoint) or is_punctuation(codepoint)))
+					break;
+				pWord = pPrevious;
+			}
 
-			return text.substr(pos_word, position - pos_word);
+			return text.substr(pWord - pText, position - (pWord - pText));
 		};
 
-		for (size_t position = 0; position < text.size(); ++position)
+		const char* pText = text.data();
+		const char* pCursor = pText;
+		size_t remaining = text.size();
+		while (remaining)
 		{
-			char character = text[position];
+			size_t position = pCursor - pText;
+			char32_t character = SDL_StepUTF8(&pCursor, &remaining);
 
-			// Check for non-breaking periods
-			fig::string_view word = preceding_word(text, position);
-			if (character == '.' and (is_decimal(text, position) or is_abbriviation(word) or is_acronym_fragment(word)))
-				continue;
-			
-			// Check for ellipsis
-			size_t ellipsis_len;
-			if (character == '.' and is_ellipsis(text, position, ellipsis_len))
+			if (character == '.')
 			{
-				position += ellipsis_len - 1;
-				continue;
+				// Check for non-breaking periods
+				fig::string_view word = preceding_word(text, position);
+				if (is_decimal(text, position) or is_abbriviation(word) or is_acronym_fragment(word))
+					continue;
+
+				// Check for ellipsis
+				size_t ellipsis_len;
+				if (is_ellipsis(text, position, ellipsis_len))
+				{
+					position += ellipsis_len - 1;
+					continue;
+				}
 			}
 
 			if (character == '.' or character == '!' or character == '?')
@@ -484,7 +516,7 @@ namespace fig
 					++pos_end;
 
 				bool reachedEnd = pos_end >= text.size();
-				bool followedByWhitespace = not reachedEnd and std::isspace(static_cast<unsigned char>(text[pos_end]));
+				bool followedByWhitespace = not reachedEnd and fig::is_whitespace(text[pos_end]);
 
 				if (reachedEnd or followedByWhitespace)
 				{
