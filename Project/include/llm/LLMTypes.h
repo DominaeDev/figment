@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Figment.h"
 #include "ContextCursor.h"
@@ -49,10 +49,8 @@ namespace fig::llm
 		SequenceSlot::Bot4,
 	};
 
-	class LLMBackend;
-	using LLMEnginePtr = std::shared_ptr<LLMBackend>;
-	class LLMInstance;
-	using LLMInstancePtr = std::shared_ptr<LLMInstance>;
+	using LLMEnginePtr = std::shared_ptr<class LLMBackend>;
+	using LLMInstancePtr = std::weak_ptr<class LLMInstance>;
 
 	enum class LLMCursor : uint32_t;
 }

@@ -18,12 +18,12 @@ namespace fig::data
 
 namespace fig::llm
 {
-	class ModelState;
+	struct ModelState;
 
 	class LLMContext
 	{
 	public:
-		LLMContext(const ModelState& modelState);
+		LLMContext(std::shared_ptr<const ModelState> pModelState);
 
 		LLMContext() = default;
 		LLMContext(LLMContext&& other) = default;
@@ -41,6 +41,7 @@ namespace fig::llm
 		VocabPtr GetVocabPtr() const noexcept { return _pVocab; }
 		int32_t GetNumSequences() const noexcept { return _num_sequences; }
 		int32_t GetUsedKVCacheCells() const;
+		int32_t GetCtxSize() const;
 
 		void DiscardByTTL(int32_t current_turn);
 		void EraseChat();
@@ -96,7 +97,7 @@ namespace fig::llm
 		std::optional<int32_t> DecodeSingleUncached(ContextBlock& block);
 
 	private:
-		const ModelState* _pModel = nullptr;
+		std::shared_ptr<const ModelState> _pModel = nullptr;
 		ContextPtr _pCtx = nullptr;
 		VocabPtr _pVocab = nullptr;
 		int32_t _num_sequences {};

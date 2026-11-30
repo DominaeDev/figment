@@ -7,6 +7,7 @@
 #include "gui/Events.h"
 #include "gui/GUITypes.h"
 #include "llm/LLMBackend.h"
+#include "llm/LLMInstance.h"
 #include "llm/LLMStatus.h"
 #include "llm/ChatOrchestrator.h"
 #include "app/Constants.h"
@@ -184,10 +185,10 @@ namespace fig
 		return *(__appState->pPackageManager.get());
 	}
 
-	std::shared_ptr<LLMInstance> Global::GetLLMInstance()
+	std::weak_ptr<fig::llm::LLMInstance> Global::GetLLMInstance()
 	{
 		assert(__appState);
-		return __appState->pLLMInstance;
+		return __appState->pLLMBackend ? __appState->pLLMBackend->GetInstance() : std::weak_ptr<fig::llm::LLMInstance> {};
 	}
 
 	bool Global::IsLLMInitialized() 
@@ -244,12 +245,6 @@ namespace fig
 		return __appState->pMacroProvider;
 	}
 
-	void Global::SetLLMInstance(std::shared_ptr<LLMInstance> pLLMInstance)
-	{
-		assert(__appState);
-		__appState->pLLMInstance = pLLMInstance;
-	}
-
 	void Global::SetCursor(fig::cursor cursor)
 	{
 		assert(__appState);
@@ -279,10 +274,7 @@ namespace fig
 		case LLMStatusEvent::ModelLoading:					eventType = UserEvent::LLMModelLoading; break;
 		case LLMStatusEvent::ModelLoaded:					eventType = UserEvent::LLMModelLoaded; break;
 		case LLMStatusEvent::ModelLoadFailure:				eventType = UserEvent::LLMModelLoadFailure; break;
-		case LLMStatusEvent::ModelUnloaded:
-			eventType = UserEvent::LLMModelUnloaded;
-			Global::SetLLMInstance(nullptr);
-			break;
+		case LLMStatusEvent::ModelUnloaded:					eventType = UserEvent::LLMModelUnloaded; break;
 		case LLMStatusEvent::ModelUnloadRequest:			eventType = UserEvent::LLMModelUnloadRequest; break;
 		case LLMStatusEvent::ChatInitializing:				eventType = UserEvent::LLMChatInitializing; break;
 		case LLMStatusEvent::ChatInitialized:				eventType = UserEvent::LLMChatInitialized; break;
@@ -292,6 +284,10 @@ namespace fig
 		case LLMStatusEvent::GenerationComplete:			eventType = UserEvent::LLMGenerationComplete; break;
 		case LLMStatusEvent::CompletedMessage:				eventType = UserEvent::LLMCompletedMessage; break;
 		case LLMStatusEvent::RebuildingKVCache:				eventType = UserEvent::LLMRebuildingKVCache; break;
+		case LLMStatusEvent::ContextInitializing:			eventType = UserEvent::LLMContextInitializing; break;
+		case LLMStatusEvent::ContextInitialized:			eventType = UserEvent::LLMContextInitialized; break;
+		case LLMStatusEvent::ContextInitializationFailure:	eventType = UserEvent::LLMContextInitializationFailure; break;
+		case LLMStatusEvent::ContextUnloaded:				eventType = UserEvent::LLMContextUnloaded; break;
 		default:
 			assert(false && "Missing signal handler");
 			return;

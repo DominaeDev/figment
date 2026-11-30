@@ -29,13 +29,20 @@ namespace fig::chat
 
 	struct ChatCommandFunctionContext
 	{
-		ChatScroll* pChatScroll;
-		TextInput* pTextBox;
-		fig::llm::LLMInstancePtr pLLM;
+		fig::observer_ptr<ChatScroll> pChatScroll;
+		fig::observer_ptr<TextInput> pTextBox;
+		LLMInstancePtr pLLM;
 		ParsedChatCommandQueue& commandQueue;
 	};
 
-	using CmdCtx = ChatCommandFunctionContext;
+	struct CmdCtx
+	{
+		fig::observer_ptr<ChatScroll> pChatScroll;
+		fig::observer_ptr<TextInput> pTextBox;
+		fig::observer_ptr<fig::llm::LLMInstance> pLLM;
+		ParsedChatCommandQueue& commandQueue;
+	};
+
 	using ChatCommandFunction = std::function<bool(ParsedChatCommand, CmdCtx)>;
 
 	enum class Requirement : uint32_t
@@ -52,7 +59,7 @@ namespace fig::chat
 		Requirements req = Requirements::None;
 	};
 
-	static Role RoleFromName(fig::string partial_name, LLMInstancePtr pLLM)
+	static Role RoleFromName(fig::string partial_name, fig::observer_ptr<LLMInstance> pLLM)
 	{
 		if (empty_or_whitespace(partial_name))
 			return Role::Undefined;
@@ -302,26 +309,42 @@ namespace fig::chat
 		auto itFind = functions.find(command.command);
 		if (itFind == functions.cend())
 		{
-			LogLn("Command is not implemented");
+			LogLn("Command not implemented");
 			return false;
 		}
 
 		// Validate requirements
 		auto& info = itFind->second;
-		if (info.req.IsSet(Requirement::LLM) && !context.pLLM)
-			return false; // Requires non-null pointer to LLM
 		if (info.req.IsSet(Requirement::GUI) && !context.pChatFrame)
 			return false; // Requires non-null pointer to GUI
 
-		// Pick out gui controls for commands to access
-		auto functionCtx = CmdCtx
+		if (auto pLLM = context.pLLM.lock())
 		{
-			.pChatScroll = context.pChatFrame->_pChatScroll,
-			.pTextBox = context.pChatFrame->_pTextBox,
-			.pLLM = context.pLLM,
-			.commandQueue = context.pChatFrame->_commandQueue,
-		};
+			auto functionCtx = CmdCtx
+			{
+				.pChatScroll = context.pChatFrame->_pChatScroll,
+				.pTextBox = context.pChatFrame->_pTextBox,
+				.pLLM = pLLM.get(),
+				.commandQueue = context.pChatFrame->_commandQueue,
+			};
 
-		return info.func(command, functionCtx);
+			return info.func(command, functionCtx);
+		}
+		else
+		{
+			if (info.req.IsSet(Requirement::LLM))
+				return false; // Requires non-null pointer to LLM
+
+			auto functionCtx = CmdCtx
+			{
+				.pChatScroll = context.pChatFrame->_pChatScroll,
+				.pTextBox = context.pChatFrame->_pTextBox,
+				.pLLM = nullptr,
+				.commandQueue = context.pChatFrame->_commandQueue,
+			};
+
+			return info.func(command, functionCtx);
+		}
+		return false;
 	}
 }

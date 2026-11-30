@@ -114,17 +114,6 @@ namespace fig::gui
 
 	void ChatScreen::OnUpdate(float fElapsed)
 	{
-/*		if (_bStartedChat)
-		{
-			_bStartedChat = false;
-			if (_pSession->GetOptions().flags.IsSet(ChatOptions::Flag::GreetUser))
-			{
-				auto pLLM = Global::GetLLMInstance();
-				if (pLLM)
-					pLLM->GreetUser();
-			}
-		}*/
-
 #if ENABLE_AUTO_CHAT
 		if (_bAutoChat) 
 			AutoChat();
@@ -134,65 +123,6 @@ namespace fig::gui
 	void ChatScreen::OnRender(fig::renderer_ptr pRenderer)
 	{
 		DrawBackground(pRenderer);
-	}
-
-	void ChatScreen::StartChat(const fig::chat::ChatStaging& staging, fig::uuid chatInstanceId, fig::uuid chatLogId)
-	{
-		/*
-		_pSession = std::make_shared<fig::chat::ChatSession>();
-		_pSession->Initialize(staging, Constants::LLM::DefaultChatOptions, chatInstanceId, chatLogId);
-
-		queue_clear(_commandQueue);
-
-		auto pLLM = Global::GetLLMInstance();
-		if (pLLM && !pLLM->IsInitialized())
-		{
-			LLMChatArguments llmArgs {
-				.wpSession = _pSession,
-				.options = Constants::LLM::DefaultChatOptions,
-			};
-			pLLM->Initialize(llmArgs); //! @todo: Shouldn't be initialized from here
-	
-			_bStartedChat = true;
-			_pSession->Save();
-		}
-		else
-		{
-			LogLn("Failed to initialize chat");
-		}*/
-	}
-
-	void ChatScreen::ResumeChat(const fig::chat::ChatStaging& staging, fig::uuid chatInstanceId, fig::uuid chatLogId)
-	{
-		/*
-		ChatOptions options = Constants::LLM::DefaultChatOptions; 
-		options.flags.Unset(ChatOptions::Flag::GreetUser); // Don't greet
-
-		_pSession = std::make_shared<fig::chat::ChatSession>();
-		_pSession->Initialize(staging, options, chatInstanceId, chatLogId);
-
-		_pChatScroll->SetSession(_pSession);
-		_pInfoPanel->SetSession(*_pSession);
-		_pBackground->SetSession(*_pSession);
-
-		queue_clear(_commandQueue);
-
-		auto pLLM = Global::GetLLMInstance();
-		if (pLLM && !pLLM->IsInitialized())
-		{
-			LLMChatArguments llmArgs {
-				.wpSession = _pSession,
-				.history = _pSession->GetMessages(),
-				.options = options,
-			};
-			pLLM->Initialize(llmArgs); //! @todo: Shouldn't be initialized from here
-	
-			_bStartedChat = true;
-		}
-		else
-		{
-			LogLn("Failed to initialize chat");
-		}*/
 	}
 	
 	void ChatScreen::SetStatusBar(fig::string_view message)
@@ -222,49 +152,51 @@ namespace fig::gui
 			return;
 		}
 
-		auto pLLMInstance = Global::GetLLMInstance();
-		if (not (pLLMInstance and pLLMInstance->IsReadyAndAvailable()))
-			return;
-
-		if (_autoScript.empty())
+		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
-			if (auto script = fig::io::ReadTextFile("resources/auto_script.txt"))
+			if (not pLLM->IsReadyAndAvailable())
+				return;
+
+			if (_autoScript.empty())
 			{
-				if (auto pSession = pLLMInstance->GetSession().lock())
+				if (auto script = fig::io::ReadTextFile("resources/auto_script.txt"))
 				{
-					fig::string text = eval_text(script.value(), pSession->GetContext());
-					_autoScript = split(text, '\n');
+					if (auto pSession = pLLM->GetSession().lock())
+					{
+						fig::string text = eval_text(script.value(), pSession->GetContext());
+						_autoScript = split(text, '\n');
+					}
 				}
+				_autoScriptIndex = 0;
+				rng.seed(Constants::LLM::DebugSeed);
 			}
-			_autoScriptIndex = 0;
-			rng.seed(Constants::LLM::DebugSeed);
+
+			if (_autoScript.empty())
+			{
+				_bAutoChat = false;
+				return;
+			}
+
+			if (_bStartedChat)
+				return; // Wait for greeting
+
+			string command;
+			int roll = dist(rng);
+			if (roll < 5)
+				command = "/erase";
+			else if (roll < 10)
+				command = "/redo";
+			else if (roll < 15)
+				command = "/instruct They think for a moment.";
+			else
+			{
+				command = _autoScript[_autoScriptIndex];
+				_autoScriptIndex = ++_autoScriptIndex % _autoScript.size();
+			}
+
+			LogLn(std::format(">> Auto: {}", command));
+			EnqueueCommand(ChatCommands::Parse(command));
 		}
-
-		if (_autoScript.empty())
-		{
-			_bAutoChat = false;
-			return;
-		}
-
-		if (_bStartedChat)
-			return; // Wait for greeting
-
-		string command;
-		int roll = dist(rng);
-		if (roll < 5)
-			command = "/erase";
-		else if (roll < 10)
-			command = "/redo";
-		else if (roll < 15)
-			command = "/instruct They think for a moment.";
-		else
-		{
-			command = _autoScript[_autoScriptIndex];
-			_autoScriptIndex = ++_autoScriptIndex % _autoScript.size();
-		}
-
-		LogLn(std::format(">> Auto: {}", command));
-		EnqueueCommand(ChatCommands::Parse(command));
 	}
 #endif
 
@@ -285,8 +217,7 @@ namespace fig::gui
 		}
 
 		// LLM shortcuts
-		auto pLLM = Global::GetLLMInstance();
-		if (pLLM)
+		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
 			if (event.pressed)
 			{
@@ -341,15 +272,16 @@ namespace fig::gui
 
 	void ChatScreen::EnqueueCommand(ParsedChatCommand cmd)
 	{
-		auto pLLM = Global::GetLLMInstance();
-
-		if (pLLM && pLLM->IsGenerating())
+		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
-			if (_commandQueue.size() < 3)
-				_commandQueue.push(cmd);
+			if (pLLM && pLLM->IsGenerating())
+			{
+				if (_commandQueue.size() < 3)
+					_commandQueue.push(cmd);
+			}
+			else
+				OnCommand(cmd);
 		}
-		else
-			OnCommand(cmd);
 	}
 
 	void ChatScreen::NextQueuedCommand()
@@ -366,40 +298,49 @@ namespace fig::gui
 
 	EventResult ChatScreen::OnEvent(fig::event& event)
 	{
-		if (IsUserEvent(event, UserEvent::LLMChatInitializing))
-		{
-//			_pChatScroll->ClearMessages(); //! @todo: Uncomment when chat initialization is asynchronous
-		}
 		if (IsUserEvent(event, UserEvent::LLMChatInitialized))
 		{
-			auto pLLMInstance = Global::GetLLMInstance();
-			if (pLLMInstance and _pVariableList)
+			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
 			{
-				_pVariableList->SetVariables(pLLMInstance->GetStateVariables());
-				_pVariableList->SetVisible(true);
+				_pChatScroll->SetSession(pSession);
+				_pInfoPanel->SetSession(*pSession);
+				_pBackground->SetSession(*pSession);
+			}
+
+			if (auto pLLM = Global::GetLLMInstance().lock())
+			{
+				if (_pVariableList)
+				{
+					_pVariableList->SetVariables(pLLM->GetStateVariables());
+					_pVariableList->SetVisible(true);
+				}
 			}
 			queue_clear(_commandQueue);
+			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::LLMChatUnloaded))
 		{
 			_pBackground->Reset();
+			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::LLMModelUnloaded))
 		{
 			_pBackground->Reset();
 			if (_pVariableList)
 				_pVariableList->SetVisible(false);
-			Global::SetLLMInstance(nullptr);
 			queue_clear(_commandQueue);
 #if ENABLE_AUTO_CHAT
 			_bAutoChat = false;
 #endif
+			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::LLMGenerationComplete))
 		{
-			auto pLLMInstance = Global::GetLLMInstance();
-			if (pLLMInstance and _pVariableList)
-				_pVariableList->SetVariables(pLLMInstance->GetStateVariables());
+			if (auto pLLM = Global::GetLLMInstance().lock())
+			{
+				if (_pVariableList)
+					_pVariableList->SetVariables(pLLM->GetStateVariables());
+			}
 			NextQueuedCommand();
 		}
 		else if (IsUserEvent(event, UserEvent::ScreenActivated))
@@ -412,16 +353,6 @@ namespace fig::gui
 			{
 				ShowOverlayButtons(true);
 			}
-		}
-		else if (IsUserEvent(event, UserEvent::ChatSessionStarted))
-		{
-			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
-			{
-				_pChatScroll->SetSession(pSession);
-				_pInfoPanel->SetSession(*pSession);
-				_pBackground->SetSession(*pSession);
-			}
-			return EventResult::Continue;
 		}
 
 		return Screen::OnEvent(event);

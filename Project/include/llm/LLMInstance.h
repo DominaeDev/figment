@@ -60,7 +60,7 @@ namespace fig::llm
 	{
 		friend class LLMBackend;
 	public:
-		LLMInstance();
+		LLMInstance(std::shared_ptr<ModelState> modelState);
 		~LLMInstance();
 
 		bool Initialize(LLMChatArguments args);
@@ -219,7 +219,7 @@ namespace fig::llm
 		std::atomic<ReadyState> _readyState { ReadyState::Uninitialized };
 
 		std::timed_mutex _stateMutex; // Guards state variables
-		ModelState _modelState {};
+		std::shared_ptr<ModelState> _modelState {};
 		LLMContext _contextState;
 
 		std::mutex _resultMutex; // Guards output queue

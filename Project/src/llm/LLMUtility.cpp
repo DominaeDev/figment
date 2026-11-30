@@ -498,8 +498,8 @@ namespace fig::llm
 		auto [batch_ref, batch_n] = context.GetCache().GetBatch();
 		auto& batch = batch_ref.get();
 		auto& blocks = context.GetBlocks();
-		int32_t ctx_size = context.GetModel().ctx_size;
-		int32_t n_max_seq = context.GetModel().max_sequences;
+		int32_t ctx_size = context.GetCtxSize();
+		int32_t n_max_seq = context.GetModel().pCtxState->max_sequences;
 		auto filter_seq = get_sequence_slot_from_index(sequence);
 
 		// Check cache positions

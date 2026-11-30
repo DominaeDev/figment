@@ -74,7 +74,6 @@ namespace fig::gui
 		void Close();
 
 		void InitializeModel();
-		void UnloadModel();
 
 		void ChangeColorTheme(ColorTheme theme, bool bTransition = false);
 

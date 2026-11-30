@@ -1,15 +1,11 @@
-#pragma once
+﻿#pragma once
 
 #include "ChatCommands.h"
+#include "llm/LLMTypes.h"
 
 namespace fig::gui
 {
 	class ChatScreen;
-}
-
-namespace fig::llm
-{
-	class LLMInstance;
 }
 
 namespace fig::chat
@@ -19,8 +15,8 @@ namespace fig::chat
 	public:
 		struct Context
 		{
-			std::shared_ptr<fig::llm::LLMInstance> pLLM;
-			fig::gui::ChatScreen* pChatFrame;
+			fig::llm::LLMInstancePtr pLLM;
+			fig::observer_ptr<fig::gui::ChatScreen> pChatFrame;
 		};
 
 		static bool Execute(ParsedChatCommand command, Context context);

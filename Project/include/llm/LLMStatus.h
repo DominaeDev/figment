@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Figment.h"
 #include <queue>
@@ -15,6 +15,11 @@ namespace fig::llm
 		ModelLoadFailure,
 		ModelUnloaded,
 		ModelUnloadRequest,
+		
+		ContextInitializing,
+		ContextInitialized,
+		ContextInitializationFailure,
+		ContextUnloaded,
 
 		ChatInitializing,
 		ChatInitialized,

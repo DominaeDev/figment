@@ -41,11 +41,17 @@ namespace fig::strings
 		constexpr fig::const_string ModelLoading =
 			"Loading\u2026";
 		constexpr fig::const_string ModelLoaded =
-			"Ready";
-		constexpr fig::const_string ModelUnloaded =
-			"Not ready";
+			"Model ready";
 		constexpr fig::const_string ModelError =
 			"Load error";
+		constexpr fig::const_string NotReady =
+			"Not ready";
+		constexpr fig::const_string Ready =
+			"Ready";
+		constexpr fig::const_string ChatInitializing =
+			"Setting up\u2026";
+		constexpr fig::const_string ChatUnloaded =
+			"Model ready";
 	}
 
 	namespace UI

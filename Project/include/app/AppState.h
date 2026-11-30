@@ -79,7 +79,6 @@ namespace fig
 		static void ReleaseState();
 
 		static fig::gui::Window& GetMainWindow();
-		static fig::llm::LLMBackend& GetLLMBackend();
 		static fig::io::AppSettings& GetSettings();
 		static fig::tts::TTSBackend& GetTTSBackend();
 		static fig::audio::AudioManager& GetAudioManager();
@@ -91,8 +90,8 @@ namespace fig
 		static std::weak_ptr<fig::text::MacroProvider> GetMacroProvider();
 		static fig::llm::ChatOrchestrator& GetChatOrchestrator();
 
-		static std::shared_ptr<fig::llm::LLMInstance> GetLLMInstance();
-		static void SetLLMInstance(std::shared_ptr<fig::llm::LLMInstance> pLLMInstance);
+		static fig::llm::LLMBackend& GetLLMBackend();
+		static [[nodiscard]] std::weak_ptr<class fig::llm::LLMInstance> GetLLMInstance();
 		static bool IsLLMInitializing();
 		static bool IsLLMInitialized();
 		static bool IsSignedIn();

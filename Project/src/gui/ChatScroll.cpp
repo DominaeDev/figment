@@ -273,21 +273,20 @@ namespace fig::gui
 
 	void ChatScroll::RefreshActive()
 	{
-		auto pLLM = Global::GetLLMInstance();
-		if (!pLLM)
-			return;
-
-		// Check which messages are present in the context
-		auto activeMessages = pLLM->GetActiveMessages();
-
-		for (auto& message : _messages)
+		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
-			if (!message.pChatMessage)
-				continue;
+			// Check which messages are present in the context
+			auto activeMessages = pLLM->GetActiveMessages();
 
-			bool bActive = message.responseId.empty()
-				|| activeMessages.find(message.responseId) != activeMessages.end();
-			message.pChatMessage->SetActive(bActive);
+			for (auto& message : _messages)
+			{
+				if (!message.pChatMessage)
+					continue;
+
+				bool bActive = message.responseId.empty()
+					|| activeMessages.find(message.responseId) != activeMessages.end();
+				message.pChatMessage->SetActive(bActive);
+			}
 		}
 	}
 

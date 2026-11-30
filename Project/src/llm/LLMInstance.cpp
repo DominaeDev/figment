@@ -19,18 +19,9 @@ using namespace fig::chat;
 
 namespace fig::llm
 {
-	LLMInstance::LLMInstance()
+	LLMInstance::LLMInstance(std::shared_ptr<ModelState> modelState)
 	{
-		// only print errors
-		llama_log_set([](enum ggml_log_level level, const char* text, void* /* user_data */) {
-			if (level >= GGML_LOG_LEVEL_ERROR)
-			{
-				fprintf(stderr, "%s", text);
-			}
-		}, nullptr);
-
-		// load dynamic backends
-		ggml_backend_load_all();
+		_modelState = modelState;
 	}
 
 	LLMInstance::~LLMInstance()
@@ -41,13 +32,11 @@ namespace fig::llm
 	void LLMInstance::Shutdown()
 	{
 		if (IsInitialized())
-		{
 			_pStatus->EmitSignal(LLMStatusEvent::ChatUnloaded);
-		}
 		Halt();
 	}
 
-	bool LLMInstance::Initialize(LLMChatArguments args) //! @todo: Run in background thread
+	bool LLMInstance::Initialize(LLMChatArguments args)
 	{
 		_pStatus->EmitSignal(LLMStatusEvent::ChatInitializing);
 
@@ -80,7 +69,10 @@ namespace fig::llm
 		fig::string user_persona = _staging.GetPersonaOf(Role::User);
 
 		if (!personas.contains(Role::Bot1))
+		{
+			_pStatus->EmitSignal(LLMStatusEvent::ChatInitializationFailure);
 			return false; // No main character
+		}
 
 		_next_narrator_turn = -1;
 		_narratorCooldownDuration = args.narrationCooldownDuration;
@@ -90,12 +82,12 @@ namespace fig::llm
 
 		// Initialize rng
 	#if _DEBUG
-		_modelState.rng.seed(Constants::LLM::DebugSeed);
+		_modelState->pCtxState->rng.seed(Constants::LLM::DebugSeed);
 	#else
-		_modelState.rng.seed((uint32_t)std::chrono::steady_clock::now().time_since_epoch().count());
+		_modelState->pCtxState->rng.seed((uint32_t)std::chrono::steady_clock::now().time_since_epoch().count());
 	#endif
 
-		VocabPtr pVocab = llama::get_vocab(_modelState.pModel);
+		VocabPtr pVocab = llama::get_vocab(_modelState->pModel);
 
 		// Init state variables (temp)
 		if (args.options.flags.IsSet(ChatOptions::Flag::StateVariables))
@@ -238,7 +230,10 @@ namespace fig::llm
 
 		auto pos_attn = _contextState.DecodeUncached();
 		if (not pos_attn.is_valid())
+		{
+			_pStatus->EmitSignal(LLMStatusEvent::ChatInitializationFailure);
 			return false; // Error
+		}
 
 		_contextState.chat_begin_pos = pos_attn;
 		_contextState.token_pos = pos_attn;
@@ -257,7 +252,7 @@ namespace fig::llm
 	void LLMInstance::InitSamplers()
 	{
 		// Init sampler chain
-		if (_modelState.pSampler != nullptr)
+		if (_modelState->pCtxState->pSampler != nullptr)
 			return;
 
 		llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
@@ -310,7 +305,7 @@ namespace fig::llm
 	
 		// Dry (Details: https://github.com/oobabooga/text-generation-webui/pull/5677)
 		static auto dry_seq_breakers = std::array<const char*, 5> { "\n", ":", "\"", "*", "]" };
-		llama_sampler_chain_add(pSampler, llama_sampler_init_dry(_modelState.pVocab, _modelState.ctx_size, 0.8f, 1.75f, 2, 256, dry_seq_breakers.data(), dry_seq_breakers.size()));
+		llama_sampler_chain_add(pSampler, llama_sampler_init_dry(_modelState->pVocab, _modelState->pCtxState->ctx_size, 0.8f, 1.75f, 2, 256, dry_seq_breakers.data(), dry_seq_breakers.size()));
 
 		// Repeat penalty (Off)
 		if constexpr (Disabled)
@@ -328,8 +323,8 @@ namespace fig::llm
 		// Random seed
 		llama_sampler_chain_add(pSampler, llama_sampler_init_dist(random_seed));
 
-		_modelState.pSampler = pSampler;
-		_modelState.pActiveGrammar = default_grammar_sampler;
+		_modelState->pCtxState->pSampler = pSampler;
+		_modelState->pCtxState->pActiveGrammar = default_grammar_sampler;
 	}
 
 	bool LLMInstance::ResetChat(int seed)
@@ -386,8 +381,7 @@ namespace fig::llm
 		if (_workerThread && _workerThread->joinable())
 		{
 			_workerThread->request_stop();
-			_workerThread->join();
-			_workerThread.reset(nullptr);
+			_workerThread.reset();
 		}
 
 		ClearTasksQueue();
@@ -400,7 +394,7 @@ namespace fig::llm
 		// Load state
 		std::scoped_lock lock(_stateMutex);
 
-		ModelState& state = _modelState;
+		ModelState& state = *_modelState.get();
 
 		auto& blocks = _contextState.GetBlocks();
 
@@ -465,8 +459,8 @@ namespace fig::llm
 
 		// Reserve space for response
 		int32_t ctx_reserve = Constants::DefaultModelSettings::MaxResponseLength;
-		int n_ctx_used = llama::ctx_used_cells(state.pCtx);
-		if (n_ctx_used + ctx_reserve >= state.ctx_size)
+		int n_ctx_used = llama::ctx_used_cells(state.pCtxState->pCtx);
+		if (n_ctx_used + ctx_reserve >= state.pCtxState->ctx_size)
 		{
 			int32_t allocated = _contextState.ReserveTokens(ctx_reserve, false);
 			if (!allocated)
@@ -498,7 +492,7 @@ namespace fig::llm
 			_contextState.response_pos = token_pos;
 	
 		// Update status
-		_pStatus->ReportModelInfo(state.modelName, state.ctx_size, n_ctx_used);
+		_pStatus->ReportModelInfo(state.modelName, state.pCtxState->ctx_size, n_ctx_used);
 
 		if constexpr (Debugging)
 		{
@@ -510,7 +504,7 @@ namespace fig::llm
 			}
 		}
 
-		assert(llama::ctx_used_cells(_contextState.GetCtxPtr()) + Constants::DefaultModelSettings::MaxResponseLength <= _modelState.ctx_size);
+		assert(llama::ctx_used_cells(_contextState.GetCtxPtr()) + Constants::DefaultModelSettings::MaxResponseLength <= _modelState->pCtxState->ctx_size);
 		DumpContext();
 		return InternalError::NoError;
 	}
@@ -525,13 +519,13 @@ namespace fig::llm
 		}
 
 		std::vector<Token> sampled_tokens;
-		ContextPtr pCtx = _modelState.pCtx;
-		VocabPtr pVocab = _modelState.pVocab;
-		SamplerPtr pSampler = _modelState.pSampler;
+		ContextPtr pCtx = _modelState->pCtxState->pCtx;
+		VocabPtr pVocab = _modelState->pVocab;
+		SamplerPtr pSampler = _modelState->pCtxState->pSampler;
 
-		fig::data::ModelSettings settings = _modelState.settings;
-		auto ctx_size = _modelState.ctx_size;
-		auto max_sequences = _modelState.max_sequences;
+		fig::data::ModelSettings settings = _modelState->settings;
+		auto ctx_size = _modelState->pCtxState->ctx_size;
+		auto max_sequences = _modelState->pCtxState->max_sequences;
 
 		Token sampled_token;
 		fig::string partial;
@@ -607,10 +601,10 @@ namespace fig::llm
 		assert(current_sequence_index >= 0 && current_sequence_index < max_sequences);
 		assert(llama::ctx_used_cells(pCtx) + Constants::DefaultModelSettings::MaxResponseLength <= ctx_size);
 
-		if (!args.history.empty() && _modelState.pEmbedding)
+		if (!args.history.empty() && _modelState->pEmbedding)
 		{
 			LogLn(">> SEARCH EMBEDDINGS");
-			_modelState.pEmbedding->Search(args.history, true, true);
+			_modelState->pEmbedding->Search(args.history, true, true);
 		}
 
 		LogLn(">> BEGIN GENERATION");
@@ -644,7 +638,7 @@ namespace fig::llm
 			grammarFlags = grammarFlags | GrammarFlag::EnableState;
 
 		CompileGrammar(grammarFlags);
-		if (auto pGrammar = _modelState.SetActiveGrammar(grammarFlags))
+		if (auto pGrammar = _modelState->pCtxState->SetActiveGrammar(grammarFlags))
 			llama_sampler_reset(pGrammar);
 
 		// Add prepend string
@@ -1088,7 +1082,7 @@ namespace fig::llm
 				static std::uniform_int_distribution<int> rndMessages(1, 3);
 				LockAndDo([&] {
 					if (generateArgs.maxMessages <= 0) // Randomize number of messages
-						generateArgs.maxMessages = rndMessages(_modelState.rng); //! Hmm..
+						generateArgs.maxMessages = rndMessages(_modelState->pCtxState->rng); //! Hmm..
 				}, _stateMutex);
 			}
 			else if (!_options.flags.IsSet(ChatOptions::Flag::LimitMessages))
@@ -1680,9 +1674,9 @@ namespace fig::llm
 			return false;
 
 		std::scoped_lock lock(_stateMutex);
-		ModelState& state = _modelState;
+		ModelState& state = *_modelState.get();
 
-		SamplerPtr pChain = state.pSampler;
+		SamplerPtr pChain = state.pCtxState->pSampler;
 		int n = llama_sampler_chain_n(pChain);
 		SamplerPtr pDistSampler = llama_sampler_chain_get(pChain, n - 1);
 		if (pDistSampler)
@@ -1695,7 +1689,7 @@ namespace fig::llm
 				llama_sampler_reset(pChain);
 			}
 
-			state.rng.seed(seed); // Use same seed
+			state.pCtxState->rng.seed(seed); // Use same seed
 			return true;
 		}
 
@@ -1868,11 +1862,11 @@ namespace fig::llm
 	#if _DEBUG
 	bool LLMInstance::GenerateEmbedding(fig::string text)
 	{
-		if (!_modelState.pEmbedding)
+		if (!_modelState->pEmbedding)
 			return false;
 
 		EmbeddingVector embedding;
-		if (_modelState.pEmbedding->Generate(text, embedding))
+		if (_modelState->pEmbedding->Generate(text, embedding))
 		{
 			Embeddings::AddEmbedding(embedding);
 
@@ -1889,8 +1883,8 @@ namespace fig::llm
 		if (flags.IsEmpty())
 			return nullptr;
 
-		auto itFind = _modelState.grammars.find(flags);
-		if (itFind != _modelState.grammars.end())
+		auto itFind = _modelState->pCtxState->grammars.find(flags);
+		if (itFind != _modelState->pCtxState->grammars.end())
 		{
 			LogLn(std::format("Selecting grammar variant 0x{:02X}", (uint32_t)flags));
 			return itFind->second;
@@ -1904,11 +1898,11 @@ namespace fig::llm
 		SamplerPtr pGrammar = Grammar::compile_grammar(
 			_staging.GetGrammar(),
 			flags,
-			_modelState.pVocab, 
+			_modelState->pVocab, 
 			nameGrammar,
 			_stateVars.GetGrammarPattern());
 	
-		_modelState.grammars[flags] = pGrammar;
+		_modelState->pCtxState->grammars[flags] = pGrammar;
 		return pGrammar;
 	}
 

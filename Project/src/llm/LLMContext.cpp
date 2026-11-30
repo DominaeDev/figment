@@ -13,14 +13,14 @@ using namespace fig::chat;
 
 namespace fig::llm
 {
-	LLMContext::LLMContext(const ModelState& modelState)
+	LLMContext::LLMContext(std::shared_ptr<const ModelState> pModelState)
 	{
-		_pModel = &modelState;
-		_cache = std::make_shared<ContextCache>(modelState.ctx_size, modelState.max_sequences);
-		_pCtx = modelState.pCtx;
-		_pVocab = modelState.pVocab;
-		_num_sequences = modelState.max_sequences;
-		_fKeepRatio = modelState.settings.model.contextWindowKeepRatio;
+		_pModel = pModelState;
+		_cache = std::make_shared<ContextCache>(pModelState->pCtxState->ctx_size, pModelState->pCtxState->max_sequences);
+		_pCtx = pModelState->pCtxState->pCtx;
+		_pVocab = pModelState->pVocab;
+		_num_sequences = pModelState->pCtxState->max_sequences;
+		_fKeepRatio = pModelState->settings.model.contextWindowKeepRatio;
 	}
 
 	int32_t LLMContext::GetUsedKVCacheCells() const
@@ -28,9 +28,14 @@ namespace fig::llm
 		return llama::ctx_used_cells(_pCtx);
 	}
 
+	int32_t LLMContext::GetCtxSize() const
+	{
+		return _pModel->pCtxState->ctx_size;
+	}
+
 	int32_t LLMContext::ReserveTokens(int32_t ctx_reserve, bool bForce)
 	{
-		int32_t ctx_size = _pModel->ctx_size;
+		int32_t ctx_size = GetCtxSize();
 		int32_t n_ctx_used = GetUsedKVCacheCells();
 		if (n_ctx_used + ctx_reserve >= ctx_size || bForce)
 		{
@@ -578,11 +583,9 @@ namespace fig::llm
 
 	void LLMContext::LoadHistory(const std::vector<fig::data::ChatMessage>& history, std::weak_ptr<fig::chat::ChatSession> wpSession, int32_t reserved)
 	{
-		int32_t remaining_tokens = _pModel->ctx_size - reserved;
+		int32_t remaining_tokens = GetCtxSize() - reserved;
 		for (auto& block : _blocks)
 			remaining_tokens -= block.length();
-
-		VocabPtr pVocab = llama::get_vocab(_pModel->pModel);
 
 		if (auto pSession = wpSession.lock())
 		{

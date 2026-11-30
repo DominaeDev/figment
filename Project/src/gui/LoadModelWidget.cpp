@@ -8,6 +8,8 @@
 #include "gui/CustomRenderers.h"
 #include "app/AppState.h"
 #include "llm/LLMBackend.h"
+#include "llm/LLMInstance.h"
+#include "llm/ChatOrchestrator.h"
 
 namespace fig::gui
 {
@@ -23,7 +25,7 @@ namespace fig::gui
 		_pLoadButton = CreateControl<PlayButton>();
 		_pLoadButton->SetDelegate(std::bind(&LoadModelWidget::OnButtonPressed, this));
 
-		_pLabel = CreateControl<StaticText>(toStr(fig::strings::LoadModelWidget::ModelUnloaded), FontFace::Default, 14.0, false);
+		_pLabel = CreateControl<StaticText>(fig::strings::LoadModelWidget::NotReady, FontFace::Default, 14.0, false);
 		_pLabel->SetHeight(20);
 		_pLabel->EnableEllipsis(true);
 
@@ -36,12 +38,12 @@ namespace fig::gui
 
 		if (Global::IsLLMInitialized())
 		{
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelLoaded));
+			_pLabel->SetText(fig::strings::LoadModelWidget::ModelLoaded);
 			_pLoadButton->SetIconState(PlayButton::IconState::Stop);
 		} 
 		else if (Global::IsLLMInitializing())
 		{
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelLoading));
+			_pLabel->SetText(fig::strings::LoadModelWidget::ModelLoading);
 			_pLoadButton->SetIconState(PlayButton::IconState::Spinner);
 		}
 
@@ -80,7 +82,7 @@ namespace fig::gui
 	{
 		if (IsUserEvent(event, UserEvent::LLMModelLoading))
 		{
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelLoading));
+			_pLabel->SetText(fig::strings::LoadModelWidget::ModelLoading);
 			_pLoadButton->SetIconState(PlayButton::IconState::Spinner);
 			SetProgress(0.0f);
 			return EventResult::Continue;
@@ -94,22 +96,46 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::LLMModelLoaded))
 		{
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelLoaded));
+			_pLabel->SetText(fig::strings::LoadModelWidget::ModelLoaded);
 			_pLoadButton->SetIconState(PlayButton::IconState::Stop);
 			SetProgress(0.0f);
 			return EventResult::Continue;
 		}
-		else if (IsUserEvent(event, UserEvent::LLMModelUnloaded))
+		else if (IsUserEvent(event, UserEvent::LLMModelUnloaded)
+			or IsUserEvent(event, UserEvent::LLMModelLoadFailure))
 		{
 			_pLoadButton->SetIconState(PlayButton::IconState::Play);
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelUnloaded));
+			_pLabel->SetText(fig::strings::LoadModelWidget::NotReady);
 			SetProgress(0.0f);
 			return EventResult::Continue;
 		}
-		else if (IsUserEvent(event, UserEvent::LLMModelLoadFailure))
+		else if (IsUserEvent(event, UserEvent::LLMContextUnloaded)
+			or IsUserEvent(event, UserEvent::LLMChatUnloaded))
 		{
 			_pLoadButton->SetIconState(PlayButton::IconState::Play);
-			_pLabel->SetText(toStr(fig::strings::LoadModelWidget::ModelError));
+			_pLabel->SetText(fig::strings::LoadModelWidget::ChatUnloaded);
+			SetProgress(0.0f);
+			return EventResult::Continue;
+		}
+		else if (IsUserEvent(event, UserEvent::LLMContextInitializationFailure)
+			or IsUserEvent(event, UserEvent::LLMChatInitializationFailure))
+		{
+			_pLoadButton->SetIconState(PlayButton::IconState::Play);
+			_pLabel->SetText(fig::strings::LoadModelWidget::ModelError);
+			SetProgress(0.0f);
+			return EventResult::Continue;
+		}
+		else if (IsUserEvent(event, UserEvent::LLMChatInitializing))
+		{
+			_pLabel->SetText(fig::strings::LoadModelWidget::ChatInitializing);
+			_pLoadButton->SetIconState(PlayButton::IconState::Spinner);
+			SetProgress(0.0f);
+			return EventResult::Continue;
+		}
+		else if (IsUserEvent(event, UserEvent::LLMChatInitialized))
+		{
+			_pLabel->SetText("Ready");
+			_pLoadButton->SetIconState(PlayButton::IconState::Stop);
 			SetProgress(0.0f);
 			return EventResult::Continue;
 		}
@@ -128,13 +154,19 @@ namespace fig::gui
 	{
 		auto& backend = Global::GetLLMBackend();
 
-		if (not (backend.IsInitialized() or backend.IsInitializing()))
+		if (backend.IsUnloaded())
 		{
 			MainFrame::GetInstance().InitializeModel();
 		}
-		else if (backend.IsInitialized())
+		else if (backend.GetReadyState() >= fig::llm::ReadyState::ModelLoaded)
 		{
-			MainFrame::GetInstance().UnloadModel();
-		}
+			if (auto pLLM = backend.GetInstance().lock())
+			{
+				if (not pLLM->IsInitialized())
+					return; // Initializing
+			}
+			backend.Shutdown();
+		} 
+
 	}
 }

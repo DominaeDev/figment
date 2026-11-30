@@ -98,11 +98,8 @@ namespace fig::gui
 
 	void MainFrame::OnUpdate(float fElapsed)
 	{
-		if (auto pLLM = Global::GetLLMInstance())
-		{
-			if (auto pSession = pLLM->GetSession().lock())
-				pSession->Update(fElapsed);
-		}
+		if (auto pSession = Global::GetChatOrchestrator().GetActiveSession()) //! @hmm
+			pSession->Update(fElapsed);
 	}
 
 	void MainFrame::OnRender(fig::renderer_ptr pRenderer)
@@ -249,6 +246,9 @@ namespace fig::gui
 
 	void MainFrame::OnSignedOut() noexcept
 	{
+		Global::GetLLMBackend().Shutdown();
+		Global::GetTTSBackend().Shutdown();
+
 		PushEvent(UserEvent::UserSignedOut);
 		NavigateHome();
 
@@ -280,7 +280,7 @@ namespace fig::gui
 
 		if (!backend.IsInitialized() && !backend.IsInitializing())
 		{
-			SetStatusBar(fig::strings::Status::LoadingModel);
+//			SetStatusBar(fig::strings::Status::LoadingModel);
 
 			// Read model settings
 			fig::data::ModelSettings modelSettings {};
@@ -309,26 +309,13 @@ namespace fig::gui
 				return;
 			}
 
-			backend.Initialize(modelSettings,
+			backend.LoadModel(modelSettings,
 				[this](int percent) {
 					PushEvent(UserEvent::LLMModelLoadingProgress, percent);
 				},
 				[this, &backend](bool bSuccess) {
-					if (bSuccess)
-					{
-						auto pInstance = backend.CreateInstance();
-						Global::SetLLMInstance(pInstance);
-					}
+					
 				});
-		}
-	}
-
-	void MainFrame::UnloadModel()
-	{
-		auto& backend = Global::GetLLMBackend();
-		if (backend.IsInitialized())
-		{
-			backend.Shutdown();
 		}
 	}
 
@@ -389,7 +376,7 @@ namespace fig::gui
 						}
 						else if (keyEvent.key == SDLK_F3 and mods.None)
 						{
-							UnloadModel();
+							Global::GetLLMBackend().Shutdown();
 							return EventResult::Handled;
 						}
 						else if (keyEvent.key == SDLK_F4 and mods.None)
@@ -468,7 +455,7 @@ namespace fig::gui
 				ResumeLastChatWith(characterId);
 			return EventResult::Handled;
 		}
-		else if (IsUserEvent(event, UserEvent::ChatSessionStarted))
+		else if (IsUserEvent(event, UserEvent::LLMChatInitialized) and Global::IsSignedIn())
 		{
 			NavigateTo(ScreenType::Chat);
 			// Do not return here
@@ -542,7 +529,7 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::LLMModelUnloadRequest))
 		{
-			UnloadModel();
+			Global::GetLLMBackend().Shutdown();
 			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::TTSServerShutdown))
@@ -686,7 +673,7 @@ namespace fig::gui
 			}
 		}
 
-		if (_pSidePanel and _pSidePanel->GetVisible())
+		if (_pSidePanel and (_pSidePanel->GetVisible() or IsBroadcastEvent(event)))
 		{
 			if (auto result = _pSidePanel->ProcessEvent(event); result == EventResult::Handled)
 				return EventResult::Handled;

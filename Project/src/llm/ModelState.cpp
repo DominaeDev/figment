@@ -1,4 +1,4 @@
-#include <pch.h>
+﻿#include <pch.h>
 #include "llm/ModelState.h"
 #include "llm/LlamaApi.h"
 #include "llm/LLMEmbedding.h"
@@ -8,7 +8,7 @@
 
 namespace fig::llm
 {
-	void ModelState::Release()
+	ModelCtxState::~ModelCtxState()
 	{
 		if (pSampler)
 		{
@@ -26,23 +26,12 @@ namespace fig::llm
 			llama::free(pCtx);
 		}
 
-		if (pModel)
-			llama::free(pModel);
-
-		if (pEmbedding)
-		{
-			pEmbedding->Shutdown();
-			pEmbedding = nullptr;
-		}
-
 		pSampler = nullptr;
 		pActiveGrammar = nullptr;
 		pCtx = nullptr;
-		pModel = nullptr;
-		pVocab = nullptr;
 	}
 
-	SamplerPtr ModelState::SetActiveGrammar(GrammarFlags flags)
+	SamplerPtr ModelCtxState::SetActiveGrammar(GrammarFlags flags)
 	{
 		SamplerPtr pSelectedGrammar = nullptr;
 		if (flags)
@@ -79,8 +68,25 @@ namespace fig::llm
 		return pActiveGrammar;
 	}
 
-	bool ModelState::HasGrammar(GrammarFlags flags) const
+	bool ModelCtxState::HasGrammar(GrammarFlags flags) const
 	{
 		return grammars.find(flags) != grammars.end();
+	}
+
+	ModelState::~ModelState()
+	{
+		if (pCtxState)
+			pCtxState.reset();
+
+		if (pEmbedding)
+			pEmbedding->Shutdown();
+		
+		if (pModel)
+			llama::free(pModel);
+
+		pCtxState = nullptr;
+		pEmbedding = nullptr;
+		pVocab = nullptr;
+		pModel = nullptr;
 	}
 }

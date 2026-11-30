@@ -23,99 +23,98 @@ namespace fig::chat
 
 	void MessagePoller::Poll()
 	{
-		auto pLLM = Global::GetLLMInstance();
-		if (!pLLM)
-			return;
-
-		std::unordered_set<size_t> modifiedMessages;
-		std::vector<size_t> removedMessages;
-
-		std::vector<MessagePiece> pieces;
-		std::vector<fig::llm::RemovedMessage> removedMsgs;
-		if (pLLM->PollResponse(pieces, removedMsgs))
+		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
-			for (auto& removedMsg : removedMsgs)
+			std::unordered_set<size_t> modifiedMessages;
+			std::vector<size_t> removedMessages;
+
+			std::vector<MessagePiece> pieces;
+			std::vector<fig::llm::RemovedMessage> removedMsgs;
+			if (pLLM->PollResponse(pieces, removedMsgs))
 			{
-				for (size_t i = 0; i < _messages.size(); i++)
+				for (auto& removedMsg : removedMsgs)
 				{
-					if (_messages[i].responseId == removedMsg.responseId)
-						removedMessages.push_back(i);
+					for (size_t i = 0; i < _messages.size(); i++)
+					{
+						if (_messages[i].responseId == removedMsg.responseId)
+							removedMessages.push_back(i);
+					}
+				}
+
+				for (auto& piece : pieces)
+				{
+					auto findMsg = _messagesById.find(piece.subMessageId);
+					if (findMsg != _messagesById.end())
+					{
+						// Append piece
+						auto& entry = _messages[findMsg->second];
+
+						entry.role = piece.role;
+						entry.msgType = piece.msgType;
+						entry.complete = piece.isComplete;
+						entry.allowTTS = piece.allowTTS;
+						entry.content += piece.content;
+						entry.turn = piece.turn;
+						entry.subTurn = piece.subMessageIndex;
+
+						modifiedMessages.insert(findMsg->second);
+					}
+					else if (not (piece.isComplete and empty_or_whitespace(piece.content))) // Ignore (new) empty messages
+					{
+						// New message
+						_messages.emplace_back(Message {
+							.responseId = piece.responseId,
+							.subMessageId = piece.subMessageId,
+							.role = piece.role,
+							.msgType = piece.msgType,
+							.content = piece.content,
+							.complete = piece.isComplete,
+							.allowTTS = piece.allowTTS,
+							.turn = piece.turn,
+							.subTurn = piece.subMessageIndex,
+						});
+
+						_messagesById[piece.subMessageId] = _messages.size() - 1uz;
+						modifiedMessages.insert(_messages.size() - 1uz);
+					}
 				}
 			}
 
-			for (auto& piece : pieces)
+			if (modifiedMessages.empty() and removedMessages.empty() and removedMsgs.empty())
+				return;
+
+			// Notify observers
+			for (auto& observer : _observers)
 			{
-				auto findMsg = _messagesById.find(piece.subMessageId);
-				if (findMsg != _messagesById.end())
+				if (auto& fnDelegate = observer.second.fnOnMessage)
 				{
-					// Append piece
-					auto& entry = _messages[findMsg->second];
-
-					entry.role = piece.role;
-					entry.msgType = piece.msgType;
-					entry.complete = piece.isComplete;
-					entry.allowTTS = piece.allowTTS;
-					entry.content += piece.content;
-					entry.turn = piece.turn;
-					entry.subTurn = piece.subMessageIndex;
-
-					modifiedMessages.insert(findMsg->second);
+					for (auto index : modifiedMessages)
+					{
+						const auto& message = _messages[index];
+						fnDelegate(message);
+					}
 				}
-				else if (not (piece.isComplete and empty_or_whitespace(piece.content))) // Ignore (new) empty messages
+
+				if (auto& fnDelegate = observer.second.fnOnRemovedMessage)
 				{
-					// New message
-					_messages.emplace_back(Message {
-						.responseId = piece.responseId,
-						.subMessageId = piece.subMessageId,
-						.role = piece.role,
-						.msgType = piece.msgType,
-						.content = piece.content,
-						.complete = piece.isComplete,
-						.allowTTS = piece.allowTTS,
-						.turn = piece.turn,
-						.subTurn = piece.subMessageIndex,
-					});
-
-					_messagesById[piece.subMessageId] = _messages.size() - 1uz;
-					modifiedMessages.insert(_messages.size() - 1uz);
-				}
-			}
-		}
-
-		if (modifiedMessages.empty() and removedMessages.empty() and removedMsgs.empty())
-			return;
-
-		// Notify observers
-		for (auto& observer : _observers)
-		{
-			if (auto& fnDelegate = observer.second.fnOnMessage)
-			{
-				for (auto index : modifiedMessages)
-				{
-					const auto& message = _messages[index];
-					fnDelegate(message);
+					for (const auto& message : removedMsgs)
+					{
+						fnDelegate(RemovedMessage {
+							.responseId = message.responseId,
+							.subMessageId = message.subMessageId,
+						});
+					}
 				}
 			}
 
-			if (auto& fnDelegate = observer.second.fnOnRemovedMessage)
+			std::ranges::sort(removedMessages, std::ranges::greater());
+
+			for (auto index : removedMessages)
 			{
-				for (const auto& message : removedMsgs)
-				{
-					fnDelegate(RemovedMessage {
-						.responseId = message.responseId,
-						.subMessageId = message.subMessageId,
-					});
-				}
+				auto& message = _messages[index];
+				_messagesById.erase(message.subMessageId);
+				erase_at(_messages, index);
 			}
-		}
-
-		std::ranges::sort(removedMessages, std::ranges::greater());
-
-		for (auto index : removedMessages)
-		{
-			auto& message = _messages[index];
-			_messagesById.erase(message.subMessageId);
-			erase_at(_messages, index);
 		}
 	}
 
