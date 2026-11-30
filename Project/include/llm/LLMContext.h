@@ -39,6 +39,7 @@ namespace fig::llm
 		const ModelState& GetModel() const noexcept { return *_pModel; }
 		ContextPtr GetCtxPtr() const noexcept { return _pCtx; }
 		VocabPtr GetVocabPtr() const noexcept { return _pVocab; }
+		SamplerPtr GetSamplerPtr() const;
 		int32_t GetNumSequences() const noexcept { return _num_sequences; }
 		int32_t GetUsedKVCacheCells() const;
 		int32_t GetCtxSize() const;

@@ -167,7 +167,8 @@ namespace fig::llm
 		bool RebuildKVCache();
 
 		History GetHistory(size_t depth);
-		SamplerPtr CompileGrammar(GrammarFlags grammarFlags);
+		SamplerPtr CompileGrammar(GrammarFlags flags);
+		SamplerPtr SelectGrammar(GrammarFlags flags);
 		void InitSamplers();
 
 		// Tasks
@@ -214,7 +215,7 @@ namespace fig::llm
 		int32_t GetCurrentTurn() { return _turn_counter.load(); };
 		int32_t IncrementTurnCounter();
 		void ResetTurnCounter() { _turn_counter.store(0); }
-
+		void SetSeed(uint32_t seed);
 	private:
 		std::atomic<ReadyState> _readyState { ReadyState::Uninitialized };
 

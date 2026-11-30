@@ -10,6 +10,8 @@ namespace fig::llm
 
 	struct ModelCtxState
 	{
+		ModelCtxState() = delete;
+		ModelCtxState(ContextPtr pCtx, int32_t ctx_size, int32_t max_sequences);
 		~ModelCtxState();
 
 		ContextPtr pCtx = nullptr;
@@ -18,8 +20,8 @@ namespace fig::llm
 
 		std::map<GrammarFlags, SamplerPtr> grammars {};
 		std::mt19937 rng {};
-		int32_t max_sequences {};
 		int32_t ctx_size {};
+		int32_t max_sequences {};
 
 		bool HasGrammar(GrammarFlags flags) const;
 		SamplerPtr SetActiveGrammar(GrammarFlags flags);

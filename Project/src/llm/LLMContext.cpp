@@ -23,6 +23,13 @@ namespace fig::llm
 		_fKeepRatio = pModelState->settings.model.contextWindowKeepRatio;
 	}
 
+	SamplerPtr LLMContext::GetSamplerPtr() const
+	{
+		if (auto& pCtxState = GetModel().pCtxState)
+			return pCtxState->pSampler;
+		return {};
+	}
+
 	int32_t LLMContext::GetUsedKVCacheCells() const
 	{
 		return llama::ctx_used_cells(_pCtx);

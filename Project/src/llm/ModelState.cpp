@@ -8,6 +8,13 @@
 
 namespace fig::llm
 {
+	ModelCtxState::ModelCtxState(ContextPtr pCtx, int32_t ctx_size, int32_t max_sequences)
+	{
+		this->pCtx = pCtx;
+		this->ctx_size = ctx_size;
+		this->max_sequences = max_sequences;
+	}
+
 	ModelCtxState::~ModelCtxState()
 	{
 		if (pSampler)

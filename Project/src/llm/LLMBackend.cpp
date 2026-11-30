@@ -272,9 +272,6 @@ namespace fig::llm
 	{
 		std::scoped_lock lock(_stateMutex);
 
-		auto& modelState = _modelState;
-		auto& settings = modelState->settings;
-
 		if (stop.stop_requested())
 		{
 			onComplete(false);
@@ -282,28 +279,27 @@ namespace fig::llm
 		}
 
 		// initialize the context
+		auto& settings = _modelState->settings;
+
 		llama_context_params ctx_params = llama_context_default_params();
-		int32_t n_ctx = std::min(llama_model_n_ctx_train(modelState->pModel), static_cast<int32_t>(settings.model.contextSize));
+		int32_t n_ctx = std::min(llama_model_n_ctx_train(_modelState->pModel), static_cast<int32_t>(settings.model.contextSize));
 		int32_t n_seq_max = settings.model.maxSequences;
 		ctx_params.n_ctx = n_ctx;
 		ctx_params.n_seq_max = n_seq_max;
 		ctx_params.n_batch = n_ctx;
 		ctx_params.n_ubatch = settings.model.microBatchSize;
 
-		auto& pCtxState = modelState->pCtxState = std::make_unique<ModelCtxState>();
-
-		pCtxState->pCtx = llama_init_from_model(modelState->pModel, ctx_params);
-		pCtxState->ctx_size = llama_n_ctx(pCtxState->pCtx);
-		pCtxState->max_sequences = n_seq_max;
-
-		if (stop.stop_requested())
+		if (auto pCtx = llama_init_from_model(_modelState->pModel, ctx_params))
 		{
-			modelState->pCtxState.reset();
-			return;
-		}
+			_modelState->pCtxState = std::make_unique<ModelCtxState>(pCtx, n_ctx, n_seq_max);
+			
+			if (stop.stop_requested())
+			{
+				_modelState->pCtxState.reset();
+				onComplete(false);
+				return;
+			}
 
-		if (pCtxState->pCtx)
-		{
 			_pLLMInstance = std::make_shared<LLMInstance>(_modelState);
 			_pLLMInstance->_pStatus = _pStatus;
 			onComplete(true);
