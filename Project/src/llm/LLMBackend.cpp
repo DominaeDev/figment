@@ -163,15 +163,17 @@ namespace fig::llm
 	bool LLMBackend::ShutdownChatInstance()
 	{
 		std::scoped_lock lock(_stateMutex);
-		if (_modelState and _modelState->pCtxState)
+		if (_pLLMInstance)
 		{
-			if (_pLLMInstance)
-			{
-				_pLLMInstance->Shutdown();
-				_pLLMInstance.reset();
-			}
+			_pLLMInstance->Shutdown();
+			_pLLMInstance.reset();
+		}
 
-			_modelState->pCtxState.reset();
+		if (_ctxState)
+			_ctxState.reset();
+
+		if (_modelState)
+		{
 			SetReadyState(ReadyState::ModelLoaded);
 			_pStatus->EmitSignal(LLMStatusEvent::ContextUnloaded);
 			return true;
@@ -291,16 +293,16 @@ namespace fig::llm
 
 		if (auto pCtx = llama_init_from_model(_modelState->pModel, ctx_params))
 		{
-			_modelState->pCtxState = std::make_unique<ModelCtxState>(pCtx, n_ctx, n_seq_max);
+			_ctxState = std::make_shared<ModelCtxState>(pCtx, n_ctx, n_seq_max);
 			
 			if (stop.stop_requested())
 			{
-				_modelState->pCtxState.reset();
+				_ctxState.reset();
 				onComplete(false);
 				return;
 			}
 
-			_pLLMInstance = std::make_shared<LLMInstance>(_modelState);
+			_pLLMInstance = std::make_shared<LLMInstance>(_modelState, _ctxState);
 			_pLLMInstance->_pStatus = _pStatus;
 			onComplete(true);
 		}

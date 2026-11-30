@@ -13,21 +13,20 @@ using namespace fig::chat;
 
 namespace fig::llm
 {
-	LLMContext::LLMContext(std::shared_ptr<const ModelState> pModelState)
+	LLMContext::LLMContext(std::shared_ptr<const ModelState> pModelState, std::shared_ptr<const ModelCtxState> pCtxState)
 	{
 		_pModel = pModelState;
-		_cache = std::make_shared<ContextCache>(pModelState->pCtxState->ctx_size, pModelState->pCtxState->max_sequences);
-		_pCtx = pModelState->pCtxState->pCtx;
+		_pCtxState = pCtxState;
+		_cache = std::make_shared<ContextCache>(_pCtxState->ctx_size, _pCtxState->max_sequences);
+		_pCtx = _pCtxState->pCtx;
 		_pVocab = pModelState->pVocab;
-		_num_sequences = pModelState->pCtxState->max_sequences;
+		_num_sequences = _pCtxState->max_sequences;
 		_fKeepRatio = pModelState->settings.model.contextWindowKeepRatio;
 	}
 
 	SamplerPtr LLMContext::GetSamplerPtr() const
 	{
-		if (auto& pCtxState = GetModel().pCtxState)
-			return pCtxState->pSampler;
-		return {};
+		return _pCtxState->pSampler;
 	}
 
 	int32_t LLMContext::GetUsedKVCacheCells() const
@@ -37,7 +36,7 @@ namespace fig::llm
 
 	int32_t LLMContext::GetCtxSize() const
 	{
-		return _pModel->pCtxState->ctx_size;
+		return _pCtxState->ctx_size;
 	}
 
 	int32_t LLMContext::ReserveTokens(int32_t ctx_reserve, bool bForce)

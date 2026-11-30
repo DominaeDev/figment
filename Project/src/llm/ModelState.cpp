@@ -8,6 +8,19 @@
 
 namespace fig::llm
 {
+	ModelState::~ModelState()
+	{
+		if (pEmbedding)
+			pEmbedding->Shutdown();
+		
+		if (pModel)
+			llama::free(pModel);
+
+		pEmbedding = nullptr;
+		pVocab = nullptr;
+		pModel = nullptr;
+	}
+
 	ModelCtxState::ModelCtxState(ContextPtr pCtx, int32_t ctx_size, int32_t max_sequences)
 	{
 		this->pCtx = pCtx;
@@ -80,20 +93,4 @@ namespace fig::llm
 		return grammars.find(flags) != grammars.end();
 	}
 
-	ModelState::~ModelState()
-	{
-		if (pCtxState)
-			pCtxState.reset();
-
-		if (pEmbedding)
-			pEmbedding->Shutdown();
-		
-		if (pModel)
-			llama::free(pModel);
-
-		pCtxState = nullptr;
-		pEmbedding = nullptr;
-		pVocab = nullptr;
-		pModel = nullptr;
-	}
 }

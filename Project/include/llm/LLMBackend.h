@@ -65,6 +65,7 @@ namespace fig::llm
 		std::mutex _stateMutex; // Guards model state
 		std::unique_ptr<std::jthread> _workerThread;
 		std::shared_ptr<ModelState> _modelState {};
+		std::shared_ptr<ModelCtxState> _ctxState {};
 		std::shared_ptr<LLMStatusChannel> _pStatus {};
 		std::list<LLMStatus> _statusCache {};
 

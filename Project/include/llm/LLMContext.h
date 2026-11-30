@@ -19,11 +19,12 @@ namespace fig::data
 namespace fig::llm
 {
 	struct ModelState;
+	struct ModelCtxState;
 
 	class LLMContext
 	{
 	public:
-		LLMContext(std::shared_ptr<const ModelState> pModelState);
+		LLMContext(std::shared_ptr<const ModelState> pModelState, std::shared_ptr<const ModelCtxState> pCtxState);
 
 		LLMContext() = default;
 		LLMContext(LLMContext&& other) = default;
@@ -49,7 +50,7 @@ namespace fig::llm
 
 		void TokenizeUncached(std::weak_ptr<fig::chat::ChatSession> pSession);
 		bool DiscardBlock(const ContextBlock& block);
-		
+
 		void RebuildBatch();
 
 		ContextCursor GetBlockAppendOffset() const;
@@ -92,13 +93,14 @@ namespace fig::llm
 		ContextCursor prepend_pos {};		// (token) start of response, excluding prompt template preamble
 		ContextCursor chat_begin_pos {};	// (kv-cache) chat position
 		ContextCursor token_pos {};			// (token) Current token/attention position (write)
-	
+
 	private:
 		void DumpContext();
 		std::optional<int32_t> DecodeSingleUncached(ContextBlock& block);
 
 	private:
-		std::shared_ptr<const ModelState> _pModel = nullptr;
+		std::shared_ptr<const ModelState> _pModel {};
+		std::shared_ptr<const ModelCtxState> _pCtxState {};
 		ContextPtr _pCtx = nullptr;
 		VocabPtr _pVocab = nullptr;
 		int32_t _num_sequences {};

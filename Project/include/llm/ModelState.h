@@ -33,7 +33,6 @@ namespace fig::llm
 	
 		ModelPtr pModel = nullptr;
 		VocabPtr pVocab = nullptr;
-		std::unique_ptr<ModelCtxState> pCtxState {};
 		fig::data::ModelSettings settings {};
 		fig::string modelName {};
 

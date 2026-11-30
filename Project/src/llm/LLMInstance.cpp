@@ -19,9 +19,10 @@ using namespace fig::chat;
 
 namespace fig::llm
 {
-	LLMInstance::LLMInstance(std::shared_ptr<ModelState> modelState)
+	LLMInstance::LLMInstance(std::shared_ptr<ModelState> modelState, std::shared_ptr<ModelCtxState> ctxState)
 	{
 		_modelState = modelState;
+		_ctxState = ctxState;
 	}
 
 	LLMInstance::~LLMInstance()
@@ -53,7 +54,7 @@ namespace fig::llm
 
 		std::scoped_lock _(_stateMutex); // Lock for the entire duration of the scope
 
-		_contextState = LLMContext { _modelState };
+		_contextState = LLMContext { _modelState, _ctxState };
 		_stateVars = {};
 		_options = args.options;
 		ResetTurnCounter();
@@ -244,10 +245,8 @@ namespace fig::llm
 
 	void LLMInstance::InitSamplers()
 	{
-		auto& pCtxState = _modelState->pCtxState;
-
 		// Init sampler chain
-		if (pCtxState->pSampler != nullptr)
+		if (_ctxState->pSampler != nullptr)
 			return;
 
 		llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
@@ -325,8 +324,8 @@ namespace fig::llm
 		// Random seed
 		llama_sampler_chain_add(pSampler, llama_sampler_init_dist(random_seed));
 
-		pCtxState->pSampler = pSampler;
-		pCtxState->pActiveGrammar = default_grammar_sampler;
+		_ctxState->pSampler = pSampler;
+		_ctxState->pActiveGrammar = default_grammar_sampler;
 	}
 
 	bool LLMInstance::ResetChat(int seed)
@@ -1081,7 +1080,7 @@ namespace fig::llm
 				static std::uniform_int_distribution<int> rndMessages(1, 3);
 				LockAndDo([&] {
 					if (generateArgs.maxMessages <= 0) // Randomize number of messages
-						generateArgs.maxMessages = rndMessages(_modelState->pCtxState->rng); //! @hmm
+						generateArgs.maxMessages = rndMessages(_ctxState->rng); //! @hmm
 				}, _stateMutex);
 			}
 			else if (!_options.flags.IsSet(ChatOptions::Flag::LimitMessages))
@@ -1675,7 +1674,7 @@ namespace fig::llm
 		std::scoped_lock lock(_stateMutex);
 		ModelState& modelState = *_modelState.get();
 
-		SamplerPtr pChain = modelState.pCtxState->pSampler;
+		SamplerPtr pChain = _ctxState->pSampler;
 		int n = llama_sampler_chain_n(pChain);
 		SamplerPtr pDistSampler = llama_sampler_chain_get(pChain, n - 1);
 		if (pDistSampler)
@@ -1882,9 +1881,8 @@ namespace fig::llm
 		if (flags.IsEmpty())
 			return nullptr;
 
-		auto& pCtxState = _modelState->pCtxState;
-		auto itFind = pCtxState->grammars.find(flags);
-		if (itFind != pCtxState->grammars.end())
+		auto itFind = _ctxState->grammars.find(flags);
+		if (itFind != _ctxState->grammars.end())
 		{
 			LogLn(std::format("Selecting grammar variant 0x{:02X}", (uint32_t)flags));
 			return itFind->second;
@@ -1902,13 +1900,13 @@ namespace fig::llm
 			nameGrammar,
 			_stateVars.GetGrammarPattern());
 	
-		pCtxState->grammars[flags] = pGrammar;
+		_ctxState->grammars[flags] = pGrammar;
 		return pGrammar;
 	}
 
 	SamplerPtr LLMInstance::SelectGrammar(GrammarFlags flags)
 	{
-		if (auto pGrammar = _modelState->pCtxState->SetActiveGrammar(flags))
+		if (auto pGrammar = _ctxState->SetActiveGrammar(flags))
 		{
 			llama_sampler_reset(pGrammar);
 			return pGrammar;
@@ -2010,7 +2008,7 @@ namespace fig::llm
 
 	void LLMInstance::SetSeed(uint32_t seed)
 	{
-		if (_modelState and _modelState->pCtxState)
-			_modelState->pCtxState->rng.seed(seed);
+		if (_ctxState)
+			_ctxState->rng.seed(seed);
 	}
 }
