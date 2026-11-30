@@ -42,7 +42,6 @@ namespace fig::gui
 
 		EditCharacterStory,
 		EditUserSettings,
-		ProfileDeleted,
 
 		DebugCharacter,
 		DebugChat,
@@ -69,6 +68,7 @@ namespace fig::gui
 		LLMCompletedMessage,
 		LLMRebuildingKVCache,
 		UserSignedIn,
+		UserSigningOut,
 		UserSignedOut,
 		ChangedScreen,
 		LeaveScreen,

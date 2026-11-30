@@ -30,6 +30,7 @@ namespace fig::llm
 		bool HasActiveSession() const noexcept { return (bool)_pActiveSession; }
 		std::shared_ptr<fig::chat::ChatSession> GetActiveSession() noexcept { return _pActiveSession; }
 		fig::optional_cref<fig::chat::ChatStaging> GetActiveStaging() const noexcept;
+		std::pair<fig::uuid, fig::uuid> GetChatIds() const { return { _chatInstanceId, _chatLogId }; }
 		bool IsBusy() const noexcept { return _bIsBusy.load(); }
 		void Cancel();
 
@@ -38,8 +39,9 @@ namespace fig::llm
 		void ExecutePendingAction();
 
 	private:
-		ChatError InitSession(fig::uuid chatInstanceId, fig::uuid chatLogId, const fig::chat::ChatStaging& staging);
+		ChatError CreateSession(fig::uuid chatInstanceId, fig::uuid chatLogId, const fig::chat::ChatStaging& staging);
 		ChatError InitializeBackend();
+		ChatError InitializeChat();
 		bool ShutdownBackend();
 
 	private:
@@ -54,6 +56,7 @@ namespace fig::llm
 			enum class Type
 			{
 				None = 0,
+				InitializeChat,
 				StartChat,
 				ResumeChat,
 			} type {};

@@ -161,6 +161,7 @@ namespace fig::gui
 	void InfoPanel::ClearImage() noexcept
 	{
 		_pViewport->SetTexture(nullptr);
+		_pImageCarousel->Clear();
 	}
 
 	void InfoPanel::OnSize()
@@ -205,10 +206,18 @@ namespace fig::gui
 
 	}
 
-	void InfoPanel::SetSession(const ChatSession& session)
+	void InfoPanel::SetSession(std::weak_ptr<fig::chat::ChatSession> wpSession)
 	{
-		auto botId = session.GetCharacterIdOf(Role::Bot1);
-		SetCharacter(botId);
+		if (auto pSession = wpSession.lock())
+		{
+			auto botId = pSession->GetCharacterIdOf(Role::Bot1);
+			SetCharacter(botId);
+		}
+		else
+		{
+			ClearImage();
+			_pCharacterDetails->Clear();
+		}
 	}
 
 	void InfoPanel::SetCharacter(const fig::uuid& characterId)

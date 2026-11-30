@@ -112,6 +112,26 @@ namespace fig::gui
 		InvalidateLayout();
 	}
 
+	void ChatScreen::SetSession(std::shared_ptr<fig::chat::ChatSession> pSession)
+	{
+		if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+		{
+			_pChatScroll->SetSession(pSession);
+			_pInfoPanel->SetSession(pSession);
+			_pBackground->SetSession(pSession);
+			
+			auto [instanceId, logId] = Global::GetChatOrchestrator().GetChatIds();
+			_chatLogId = logId;
+		}
+		else
+		{
+			_pChatScroll->SetSession({});
+			_pInfoPanel->SetSession({});
+			_pBackground->SetSession({});
+			_chatLogId = {};
+		}
+	}
+
 	void ChatScreen::OnUpdate(float fElapsed)
 	{
 #if ENABLE_AUTO_CHAT
@@ -282,6 +302,15 @@ namespace fig::gui
 			else
 				OnCommand(cmd);
 		}
+		else
+		{
+			if (_commandQueue.size() < 3)
+				_commandQueue.push(cmd);
+
+			// Typing into an unloaded chat -> resume it.
+			if (not Global::GetChatOrchestrator().IsBusy())
+				Global::GetChatOrchestrator().ResumeChat(_chatLogId);
+		}
 	}
 
 	void ChatScreen::NextQueuedCommand()
@@ -300,12 +329,7 @@ namespace fig::gui
 	{
 		if (IsUserEvent(event, UserEvent::LLMChatInitialized))
 		{
-			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
-			{
-				_pChatScroll->SetSession(pSession);
-				_pInfoPanel->SetSession(*pSession);
-				_pBackground->SetSession(*pSession);
-			}
+			SetSession(Global::GetChatOrchestrator().GetActiveSession());
 
 			if (auto pLLM = Global::GetLLMInstance().lock())
 			{
@@ -315,17 +339,18 @@ namespace fig::gui
 					_pVariableList->SetVisible(true);
 				}
 			}
-			queue_clear(_commandQueue);
+
+			NextQueuedCommand();
 			return EventResult::Continue;
 		}
-		else if (IsUserEvent(event, UserEvent::LLMChatUnloaded))
+		else if (IsUserEvent(event, UserEvent::LLMChatUnloaded)
+			or IsUserEvent(event, UserEvent::LLMChatInitializationFailure))
 		{
-			_pBackground->Reset();
+			queue_clear(_commandQueue);
 			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::LLMModelUnloaded))
 		{
-			_pBackground->Reset();
 			if (_pVariableList)
 				_pVariableList->SetVisible(false);
 			queue_clear(_commandQueue);

@@ -413,9 +413,11 @@ namespace fig::gui
 				if (bOk)
 				{
 					fig::uuid profileId = (*Global::GetUserManager().GetActiveProfile()).id;
-					if (Global::GetUserManager().DeleteProfile(profileId))
-						LogLn(std::format("Deleted profile {}", (fig::string)profileId));
-					PushEvent(UserEvent::ProfileDeleted);
+					if (Global::GetUserManager().SignOut())
+					{
+						if (Global::GetUserManager().DeleteProfile(profileId))
+							LogLn(std::format("Deleted profile {}", (fig::string)profileId));
+					}
 				}
 				else
 				{

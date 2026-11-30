@@ -42,6 +42,7 @@ namespace fig::gui
 		bool CaptureMouse(fig::observer_ptr<Control> pControl) noexcept;
 		bool HasCapture(fig::observer_ptr<const Control> pControl) const noexcept;
 		bool ReleaseCapture() noexcept;
+
 	protected:
 		bool HandleMouseDown(SDL_MouseButtonEvent& event);
 		void OnOverlayOpen(int32_t overlayId);
@@ -51,6 +52,7 @@ namespace fig::gui
 		void RefreshCursor();
 		void ResetCursor();
 		void Flush();
+		void PushImmediateEvent(UserEvent eventType, int32_t code = 0);
 
 	protected:
 		int32_t _nextOverlayId {};

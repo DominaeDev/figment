@@ -378,4 +378,12 @@ namespace fig::gui
 			delete pOverlay;
 		_removalQueue.clear();
 	}
+
+	void Frame::PushImmediateEvent(UserEvent eventType, int32_t code)
+	{
+		fig::event event {};
+		event.type = SDLUserEvent(eventType);
+		event.user.code = code;
+		ProcessEvent(event);
+	}
 }

@@ -34,8 +34,6 @@ namespace fig::gui
 			pWorldCard->SetBorder(border);
 		};
 
-		bool bLLM = Global::IsLLMInitialized();
-
 		auto& menu = CreateMenu();
 
 		menu.AddCheckItem("Set as default world", userSettings.flags.IsSet(AssetUserSettings::Flag::Default))

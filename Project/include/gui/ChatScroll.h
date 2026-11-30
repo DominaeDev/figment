@@ -36,7 +36,7 @@ namespace fig::gui
 		void OnRenderMask(fig::renderer_ptr pRenderer, fig::sdl::Texture& texture) override;
 
 	private:
-		ChatMessage* AddMessage(const fig::uuid& characterId, fig::chat::Role role, fig::chat::MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete);
+		ChatMessage* CreateMessage(const fig::uuid& characterId, fig::chat::Role role, fig::chat::MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete);
 		bool HandleMouseWheel(SDL_MouseWheelEvent event);
 		void RefreshActive();
 
@@ -70,5 +70,6 @@ namespace fig::gui
 		std::weak_ptr<fig::chat::ChatSession> _pSession {};
 		fig::tts::AudioResultQueue _audioResultQueue;
 
+		fig::chat::MessagePoller::CallbackId _observerId {};
 	};
 }

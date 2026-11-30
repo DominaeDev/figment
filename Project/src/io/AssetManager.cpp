@@ -513,6 +513,7 @@ namespace fig::io
 			else
 			{
 				LogLn("Error occurred when updating index database");
+				assert(false && "Error occurred when updating index database");
 			}
 		}
 

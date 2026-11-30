@@ -1,4 +1,4 @@
-#include <pch.h>
+﻿#include <pch.h>
 #include "gui/ChatMessage.h"
 
 #include "gui/GUICommon.h"
@@ -247,6 +247,7 @@ namespace fig::gui
 	{
 		if (_bActive == bActive)
 			return;
+
 		_bActive = bActive;
 		RefreshColors();
 	}
@@ -270,7 +271,7 @@ namespace fig::gui
 
 	void ChatMessage::RefreshColors()
 	{
-		const uint8_t fadedAlpha = 120;
+		const uint8_t fadedAlpha = 180;
 		bool bDialogue = (_style & Style::Dialogue) == Style::Dialogue;
 		auto chatBG = GetBackgroundColor();
 

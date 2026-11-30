@@ -8,6 +8,18 @@ namespace fig::llm
 {
 	class LLMEmbedding;
 
+	struct ModelState
+	{
+		~ModelState();
+	
+		ModelPtr pModel = nullptr;
+		VocabPtr pVocab = nullptr;
+		fig::data::ModelSettings settings {};
+		fig::string modelName {};
+
+		LLMEmbedding* pEmbedding = nullptr;
+	};
+		
 	struct ModelCtxState
 	{
 		ModelCtxState() = delete;
@@ -25,17 +37,5 @@ namespace fig::llm
 
 		bool HasGrammar(GrammarFlags flags) const;
 		SamplerPtr SetActiveGrammar(GrammarFlags flags);
-	};
-
-	struct ModelState
-	{
-		~ModelState();
-	
-		ModelPtr pModel = nullptr;
-		VocabPtr pVocab = nullptr;
-		fig::data::ModelSettings settings {};
-		fig::string modelName {};
-
-		LLMEmbedding* pEmbedding = nullptr;
 	};
 }

@@ -3,6 +3,7 @@
 #include "gui/CardList.impl.h"
 #include "gui/ScenarioCard.h"
 #include "gui/Menu.h"
+#include "llm/ChatOrchestrator.h"
 
 using namespace fig::io;
 using namespace fig::user;
@@ -34,12 +35,12 @@ namespace fig::gui
 			pScenarioCard->SetBorder(border);
 		};
 
-		bool bLLM = Global::IsLLMInitialized();
+		bool bCanChat = not Global::GetChatOrchestrator().IsBusy();
 
 		auto& menu = CreateMenu();
 
 		menu.AddItem("Start a new chat", Icon::NEW_CHAT)
-			.SetEnabled(bLLM);
+			.SetEnabled(bCanChat);
 			
 		menu.AddSeparator();
 		menu.AddItem("Edit story\u2026")

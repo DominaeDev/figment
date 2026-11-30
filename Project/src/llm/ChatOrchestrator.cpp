@@ -34,24 +34,13 @@ namespace fig::llm
 		if (_bIsBusy)
 			return ChatError::Busy;
 
-		if (auto initError = InitializeBackend(); initError == ChatError::Pending)
-		{
-			_pendingAction = PendingAction {
-				.type = PendingAction::Type::StartChat,
-				.assetId = characterId,
-			};
-			return ChatError::Pending;
-		}
-		else if (initError != ChatError::NoError)
-			return ChatError::InvalidState;
-
 		if (auto character = Global::GetUserContent().Get<Character>(characterId))
 		{
-			PreloadTTS(characterId);
-
 			PromptScaffold scaffold;
 			if (!Success(scaffold.LoadFromXml(fig::path(Constants::Paths::PromptScaffold))))
 				return ChatError::NotFound;
+
+			PreloadTTS(characterId);
 
 			Scenario scenario;
 			fig::uuid scenarioId;
@@ -84,8 +73,9 @@ namespace fig::llm
 			else
 				staging.AddCharacter(Role::User, {}, UserPersona::CreateDefaultUser());
 
-			return InitSession({}, {}, staging);
+			return CreateSession({}, {}, staging);
 		}
+				
 		return ChatError::NotFound;
 	}
 	
@@ -96,17 +86,6 @@ namespace fig::llm
 
 		if (_bIsBusy)
 			return ChatError::Busy;
-
-		if (auto initError = InitializeBackend(); initError == ChatError::Pending)
-		{
-			_pendingAction = PendingAction {
-				.type = PendingAction::Type::ResumeChat,
-				.assetId = chatLogId,
-			};
-			return ChatError::Pending;
-		}
-		else if (initError != ChatError::NoError)
-			return ChatError::InvalidState;
 
 		fig::uuid chatInstanceId {};
 		if (auto try_chat = Global::GetUserContent().GetAssets().FindAsset(chatLogId, AssetType::Chat, ChatAssetType::Log))
@@ -119,11 +98,11 @@ namespace fig::llm
 			auto& chatInstance = *try_chat;
 			auto& primaryCharacterId = chatInstance.characterIds[0];
 
-			PreloadTTS(primaryCharacterId);
-
 			PromptScaffold scaffold;
 			if (!Success(scaffold.LoadFromXml(fig::path(Constants::Paths::PromptScaffold))))
 				return ChatError::NotFound;
+
+			PreloadTTS(primaryCharacterId);
 
 			Scenario scenario;
 			fig::uuid scenarioId;
@@ -174,7 +153,7 @@ namespace fig::llm
 			else
 				staging.AddCharacter(Role::User, {}, UserPersona::CreateDefaultUser());
 
-			return InitSession(chatInstanceId, chatLogId, staging);
+			return CreateSession(chatInstanceId, chatLogId, staging);
 		}
 
 		return ChatError::NotFound;
@@ -214,7 +193,7 @@ namespace fig::llm
 		}
 	}
 
-	ChatError ChatOrchestrator::InitSession(fig::uuid chatInstanceId, fig::uuid chatLogId, const fig::chat::ChatStaging& staging)
+	ChatError ChatOrchestrator::CreateSession(fig::uuid chatInstanceId, fig::uuid chatLogId, const fig::chat::ChatStaging& staging)
 	{
 		if (HasActiveSession() and chatInstanceId == _chatInstanceId and chatLogId == _chatLogId)
 		{
@@ -225,48 +204,71 @@ namespace fig::llm
 
 		LeaveChat();
 
+		// Create new session
+		ChatOptions options = Constants::LLM::DefaultChatOptions;
+
+		if (chatInstanceId.empty()) // New chat
+		{
+			auto [instance, log] = Global::GetUserContent().CreateChat(staging);
+			_chatInstanceId = instance;
+			_chatLogId = log;
+		}
+		else // Resume chat
+		{
+			_chatInstanceId = chatInstanceId;
+			_chatLogId = chatLogId;
+			options.flags.Unset(ChatOptions::Flag::GreetUser); // Don't greet
+		}
+		_pActiveSession = std::make_shared<fig::chat::ChatSession>();
+		_pActiveSession->Initialize(staging, options, _chatInstanceId, _chatLogId);
+
+		return InitializeChat();
+	}
+
+	ChatError ChatOrchestrator::InitializeChat()
+	{
+		if (not HasActiveSession())
+			return ChatError::Failed;
+
+		if (auto initError = InitializeBackend(); initError == ChatError::Pending)
+		{
+			_pendingAction = PendingAction {
+				.type = PendingAction::Type::InitializeChat,
+			};
+			return ChatError::Pending;
+		}
+		else if (initError != ChatError::NoError)
+		{
+			LeaveChat();
+			return ChatError::InvalidState;
+		}
+
 		_bIsBusy.store(true);
 		Global::GetLLMBackend().CreateChatInstance([=](LLMInstancePtr pLLMInstance) {
 			if (auto pLLM = pLLMInstance.lock())
 			{
-				ChatOptions options = Constants::LLM::DefaultChatOptions;
-
-				if (chatInstanceId.empty()) // New chat
+				if (_pActiveSession)
 				{
-					auto [instance, log] = Global::GetUserContent().CreateChat(staging);
-					_chatInstanceId = instance;
-					_chatLogId = log;
-				}
-				else // Resume chat
-				{
-					_chatInstanceId = chatInstanceId;
-					_chatLogId = chatLogId;
-					options.flags.Unset(ChatOptions::Flag::GreetUser); // Don't greet
-				}
+					LLMChatArguments llmArgs {
+						.wpSession = _pActiveSession,
+						.history = _pActiveSession->GetMessages(),
+						.options = _pActiveSession->GetOptions(),
+					};
 
-				// Initialize chat
-				_pActiveSession = std::make_shared<fig::chat::ChatSession>();
-				_pActiveSession->Initialize(staging, options, chatInstanceId, chatLogId);
-
-				LLMChatArguments llmArgs {
-					.wpSession = _pActiveSession,
-					.history = _pActiveSession->GetMessages(),
-					.options = options,
-				};
-				
-				if (not pLLM->Initialize(llmArgs))
-				{
-					_pActiveSession.reset();
-					_chatInstanceId = {};
-					_chatLogId = {};
+					if (pLLM->Initialize(llmArgs))
+					{
+						_bIsBusy.store(false);
+						return; // Success
+					}
 				}
 			}
-			else
-			{
-				// Error
-				PushEvent(UserEvent::LLMChatInitializationFailure);
-			}
 
+			// Error
+			_pActiveSession.reset();
+			_chatInstanceId = {};
+			_chatLogId = {};
+
+			PushEvent(UserEvent::LLMChatInitializationFailure);
 			_bIsBusy.store(false);
 		});
 
@@ -292,6 +294,9 @@ namespace fig::llm
 	{
 		switch (_pendingAction.type)
 		{
+		case PendingAction::Type::InitializeChat:
+			InitializeChat();
+			break;
 		case PendingAction::Type::StartChat:
 			StartNewCharacterChat(_pendingAction.assetId);
 			break;

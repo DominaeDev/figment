@@ -46,6 +46,12 @@ namespace fig::gui
 		_pDescription->SetText(truncate(strip_emoji(character.GetAboutDescription()), 1024));
 	}
 
+	void CharacterDetailsPanel::Clear()
+	{
+		_pHeader->SetText("");
+		_pDescription->SetText("");
+	}
+
 	fig::coord CharacterDetailsPanel::GetExtent() const
 	{
 		if (_children.empty())

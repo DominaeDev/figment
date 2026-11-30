@@ -39,6 +39,12 @@ namespace fig::gui
 
 		if (IsUserEvent(event, UserEvent::UserSignedOut))
 		{
+			OnUserSigningOut();
+			return EventResult::Continue;
+		}
+
+		if (IsUserEvent(event, UserEvent::UserSignedOut))
+		{
 			OnUserSignedOut();
 			return EventResult::Continue;
 		}

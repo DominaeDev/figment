@@ -33,13 +33,12 @@ namespace fig::chat
 
 	void ChatSession::Shutdown()
 	{
-		if (_bInitialized)
-		{
-			_logger->Save();
-			_logger.reset();
-			_messagePoller.reset();
-			_bInitialized = false;
-		}
+		Save();
+
+		_staging = {};
+		_logger.reset();
+		_messagePoller.reset();
+		_bInitialized = false;
 	}
 
 	void ChatSession::Save()

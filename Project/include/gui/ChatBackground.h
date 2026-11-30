@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "gui/Control.h"
 
@@ -14,8 +14,7 @@ namespace fig::gui
 	public:
 		ChatBackground(ControlPtr pParent);
 
-		void SetSession(fig::chat::ChatSession& session);
-		void Reset();
+		void SetSession(std::weak_ptr<fig::chat::ChatSession> wpSession);
 
 		void SetImage(const fig::uuid& assetId);
 		fig::uuid GetAssetId() const noexcept { return _currentAssetId; }
@@ -50,7 +49,6 @@ namespace fig::gui
 		void Blur();
 
 	protected:
-		fig::observer_ptr<fig::chat::ChatSession> _pSession {};
 		fig::uuid _currentAssetId {};
 		fig::rect _boundingRect {};
 		bool _bBounded { true };

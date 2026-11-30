@@ -3,6 +3,7 @@
 #include "gui/CardList.impl.h"
 #include "gui/CharacterCard.h"
 #include "gui/Menu.h"
+#include "llm/ChatOrchestrator.h"
 
 using namespace fig::io;
 using namespace fig::user;
@@ -34,19 +35,17 @@ namespace fig::gui
 			pCharacterCard->SetBorder(border);
 		};
 
-		bool bLLM = Global::IsLLMInitialized();
-		if constexpr (Debugging)
-			bLLM = true;
+		bool bCanChat = not Global::GetChatOrchestrator().IsBusy();
 
 		auto& menu = CreateMenu();
 
 		menu.AddItem("Start a new chat", Icon::NEW_CHAT)
-			.SetEnabled(bLLM)
+			.SetEnabled(bCanChat)
 			.SetDelegate([this, characterId] { 
 				PushEvent(UserEvent::StartChat, characterId); 
 			});
 		menu.AddItem("Resume last chat")
-			.SetEnabled(bLLM && chatCount > 0)
+			.SetEnabled(bCanChat && chatCount > 0)
 			.SetDelegate([this, characterId] { 
 				PushEvent(UserEvent::ResumeLastChatWith, characterId); 
 			});

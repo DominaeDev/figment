@@ -1,4 +1,4 @@
-#include <pch.h>
+﻿#include <pch.h>
 #include <execution>
 #include "gui/ChatBackground.h"
 #include "chat/ChatSession.h"
@@ -16,22 +16,20 @@ namespace fig::gui
 		SetBackgroundColor(Color::Transparent);
 	}
 
-	void ChatBackground::SetSession(ChatSession& session)
+	void ChatBackground::SetSession(std::weak_ptr<fig::chat::ChatSession> wpSession)
 	{
-		_pSession = &session;
-		if (auto try_background = Global::GetUserContent().GetBackgroundForCharacter(session.GetCharacterIdOf(Role::Bot1)))
+		if (auto pSession = wpSession.lock())
 		{
-			SetImage((*try_background).id);
-			SetVisible(true);
+			if (auto try_background = Global::GetUserContent().GetBackgroundForCharacter(pSession->GetCharacterIdOf(Role::Bot1)))
+			{
+				// Success
+				SetImage((*try_background).id);
+				SetVisible(true);
+				return;
+			}
 		}
-		else
-			SetVisible(false);
 
-	}
-
-	void ChatBackground::Reset()
-	{
-		_pSession.reset();
+		SetVisible(false);
 	}
 
 	void ChatBackground::SetImage(const fig::uuid& assetId)

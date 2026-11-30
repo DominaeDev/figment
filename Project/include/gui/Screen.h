@@ -26,6 +26,7 @@ namespace fig::gui
 		virtual bool OnKeyboardEvent(KeyboardEvent& event) { return false; };
 
 		virtual void OnUserSignedIn(const fig::user::UserProfile& profile) {};
+		virtual void OnUserSigningOut() {};
 		virtual void OnUserSignedOut() {};
 
 		virtual void OnActivated() {};

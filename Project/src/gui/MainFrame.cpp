@@ -222,10 +222,14 @@ namespace fig::gui
 	bool MainFrame::SignOut() noexcept
 	{
 		auto& userMngr = Global::GetUserManager();
+		if (not userMngr.IsSignedIn())
+			return false;
+
+		OnSigningOut();
+
 		if (userMngr.SignOut())
 		{
 			AppColors::SetTheme(ColorTheme::SystemDefault, false);
-			OnSignedOut();
 			return true;
 		}
 		return false;
@@ -244,15 +248,13 @@ namespace fig::gui
 		PushEvent(UserEvent::ColorThemeChanged);
 	}
 
-	void MainFrame::OnSignedOut() noexcept
+	void MainFrame::OnSigningOut() noexcept
 	{
+		Global::GetChatOrchestrator().LeaveChat();
 		Global::GetLLMBackend().Shutdown();
 		Global::GetTTSBackend().Shutdown();
-
-		PushEvent(UserEvent::UserSignedOut);
-		NavigateHome();
-
 		Global::GetSettings().SetBool(AppSetting::SignedIn, false);
+		PushImmediateEvent(UserEvent::UserSigningOut);
 	}
 
 	bool MainFrame::AutoSignIn() noexcept
@@ -358,10 +360,7 @@ namespace fig::gui
 							{
 								NavigateTo(ScreenType::Chat);
 								if (auto pChatScreen = GetScreen<ChatScreen>())
-								{
-									auto characterId = fig::uuid { Constants::Debug::TestCharacterId };
-									StartNewChatWith(characterId);
-								}
+									StartNewChatWith(fig::uuid { Constants::Debug::TestCharacterId });
 								return EventResult::Handled;
 							}
 						}
@@ -457,7 +456,7 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::LLMChatInitialized) and Global::IsSignedIn())
 		{
-			NavigateTo(ScreenType::Chat);
+			// NavigateTo(ScreenType::Chat);
 			// Do not return here
 		}
 		else if (IsUserEvent(event, UserEvent::Scrolling))
@@ -645,12 +644,11 @@ namespace fig::gui
 				SDL_StopTextInput(GetSDLWindow());
 			_pFocusedControl = {};
 		}
-		else if (IsUserEvent(event, UserEvent::ProfileDeleted))
+		else if (IsUserEvent(event, UserEvent::UserSignedOut))
 		{
-			OnSignedOut();
-			return EventResult::Handled;
+			NavigateTo(ScreenType::Login);
 		}
-
+		
 		HandleStatusBarEvents(event);
 
 		if constexpr (Debugging)
@@ -782,7 +780,18 @@ namespace fig::gui
 
 	bool MainFrame::StartNewChatWith(const fig::uuid& characterId)
 	{
-		return Global::GetChatOrchestrator().StartNewCharacterChat(characterId) == fig::llm::ChatError::NoError;
+		if (auto error = Global::GetChatOrchestrator().StartNewCharacterChat(characterId); 
+			error == fig::llm::ChatError::NoError
+			or error == fig::llm::ChatError::Pending)
+		{
+			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+			{
+				NavigateTo(ScreenType::Chat);
+				GetScreen<ChatScreen>()->SetSession(pSession);
+			}
+			return true;
+		}
+		return false;
 	}
 	
 	bool MainFrame::ResumeLastChatWith(const fig::uuid& characterId)
@@ -794,7 +803,18 @@ namespace fig::gui
 
 	bool MainFrame::ResumeChat(const fig::uuid& chatLogId)
 	{
-		return Global::GetChatOrchestrator().ResumeChat(chatLogId) == fig::llm::ChatError::NoError;
+		if (auto error = Global::GetChatOrchestrator().ResumeChat(chatLogId);
+			error == fig::llm::ChatError::NoError
+			or error == fig::llm::ChatError::Pending)
+		{
+			if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+			{
+				NavigateTo(ScreenType::Chat);
+				GetScreen<ChatScreen>()->SetSession(pSession);
+			}
+			return true;
+		}
+		return false;
 	}
 
 	void MainFrame::ChangeColorTheme(ColorTheme theme, bool bTransition)
@@ -868,6 +888,8 @@ namespace fig::gui
 			}
 			break;
 		case ScreenType::Login:
+			for (; not _navigation.empty();)
+				_navigation.pop();
 			ChangeScreen(ScreenType::Login);
 			ShowSidePanel(false);
 			return;

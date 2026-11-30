@@ -15,6 +15,7 @@
 #include "io/AssetManager.h"
 #include "io/FileUtility.h"
 #include "app/AppState.h"
+#include "gui/Events.h"
 
 using namespace fig::io;
 using namespace fig::auth;
@@ -246,6 +247,8 @@ namespace fig::user
 
 		_pSignedInProfile = nullptr;
 		_signedInAuthKey = AuthKey {};
+
+		fig::gui::PushEvent(fig::gui::UserEvent::UserSignedOut);
 		return true;
 	}
 

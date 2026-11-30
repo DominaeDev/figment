@@ -19,6 +19,8 @@ namespace fig::chat
 		_parentId { parentId },
 		_pSession { &session }
 	{
+		assert(non_empty(_assetId));
+
 		// Hook up to message poller
 		if (auto poller = session.GetPoller())
 			_pollerId = (*poller).RegisterObserver(std::bind_front(&ChatLogger::OnMessage, this), std::bind_front(&ChatLogger::OnRemovedMessage, this));

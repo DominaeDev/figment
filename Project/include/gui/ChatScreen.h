@@ -27,9 +27,10 @@ namespace fig::gui
 	public:
 		ChatScreen(Frame* pParent);
 
-		fig::observer_ptr<InfoPanel> GetSidePanel() { return _pInfoPanel; }
+		fig::observer_ptr<InfoPanel> GetInfoPanel() { return _pInfoPanel; }
 		fig::observer_ptr<ChatBackground> GetBackground() { return _pBackground; }
 
+		void SetSession(std::shared_ptr<fig::chat::ChatSession> pSession);
 	protected:
 		void OnUpdate(float fElapsed) override;
 		void OnRender(fig::renderer_ptr pRenderer) override;
@@ -61,6 +62,8 @@ namespace fig::gui
 
 		float _fPollingCounter = 0.0f;
 		bool _bStartedChat = false; // Used to trigger greeting
+
+		fig::uuid _chatLogId {};
 
 		fig::chat::ParsedChatCommandQueue _commandQueue;
 

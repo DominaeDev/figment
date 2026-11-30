@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "gui/Panel.h"
 
@@ -16,7 +16,7 @@ namespace fig::gui
 	public:
 		InfoPanel(ControlPtr pParent);
 
-		void SetSession(const fig::chat::ChatSession& session);
+		void SetSession(std::weak_ptr<fig::chat::ChatSession> wpSession);
 		void SetCharacter(const fig::uuid& characterId);
 		void Expand() noexcept;
 		void Collapse() noexcept;

@@ -134,8 +134,6 @@ namespace fig::gui
 	{
 		auto& menu = CreateMenu();
 
-		bool bLLM = Global::IsLLMInitialized();
-
 		menu.AddCheckItem("Set as default identity", _userSettings.flags.IsSet(AssetUserSettings::Flag::Default))
 			.SetDelegate([this, bChecked = _userSettings.flags.IsSet(AssetUserSettings::Flag::Default)] {
 				Global::GetUserContent().MarkDefault(_assetId, !bChecked);

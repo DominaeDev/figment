@@ -7,6 +7,7 @@
 #include "data/ChatLog.h"
 #include "io/AssetUserSettings.h"
 #include "io/ContentManager.h"
+#include "llm/ChatOrchestrator.h"
 
 using namespace fig::io;
 using namespace fig::chat;
@@ -165,16 +166,14 @@ namespace fig::gui
 	{
 		auto& menu = CreateMenu();
 
-		bool bLLM = Global::IsLLMInitialized();
-		if constexpr (Debugging)
-			bLLM = true;
+		bool bCanChat = not Global::GetChatOrchestrator().IsBusy();
 
 		auto userSettings = Global::GetUserContent().GetUserSettings(_chatInstanceId);
 
 		if (not userSettings.HasFlag(AssetUserSettings::Flag::Hidden))
 		{
 			menu.AddItem("Resume chat", Icon::NEW_CHAT)
-				.SetEnabled(bLLM)
+				.SetEnabled(bCanChat)
 				.SetDelegate([this] {
 					PushEvent(UserEvent::ResumeChat, _chatLogId);
 				});

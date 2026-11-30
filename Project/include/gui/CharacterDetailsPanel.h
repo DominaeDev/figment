@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "gui/ScrollPanel.h"
 #include "data/Character.h"
@@ -11,7 +11,8 @@ namespace fig::gui
 		CharacterDetailsPanel(ControlPtr pParent);
 
 		void SetCharacter(const fig::data::Character& character);
-	
+		void Clear();
+
 	protected:
 		fig::coord GetExtent() const override;
 		void OnSize() override;

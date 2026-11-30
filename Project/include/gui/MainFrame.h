@@ -117,7 +117,7 @@ namespace fig::gui
 		
 		EventResult OnEvent(fig::event& event) override;
 		void OnSignedIn(const fig::user::UserProfile& profile) noexcept;
-		void OnSignedOut() noexcept;
+		void OnSigningOut() noexcept;
 
 	private:
 		std::unordered_map<ScreenType, Screen*> _screensByType {};

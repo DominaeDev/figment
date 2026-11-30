@@ -41,7 +41,8 @@ namespace fig::gui
 		// Register callback
 		if (auto pSession = wpSession.lock())
 		{
-			pSession->GetPoller()->RegisterObserver(std::bind_front(&ChatScroll::OnMessage, this), std::bind_front(&ChatScroll::OnRemovedMessage, this));
+			pSession->GetPoller()->UnregisterObserver(_observerId);
+			_observerId = pSession->GetPoller()->RegisterObserver(std::bind_front(&ChatScroll::OnMessage, this), std::bind_front(&ChatScroll::OnRemovedMessage, this));
 
 			ClearMessages();
 
@@ -52,7 +53,7 @@ namespace fig::gui
 				for (auto& message : messages)
 				{
 					bool bShowAvatar = message.subTurn <= 0 and (is_bot(message.role) or is_user(message.role));
-					auto pMessage = AddMessage(message.speakerId, message.role, message.msgType, message.content, bShowAvatar, true);
+					auto pMessage = CreateMessage(message.speakerId, message.role, message.msgType, message.content, bShowAvatar, true);
 					pMessage->SetName(pSession->GetNameOf(message.role));
 					_messages.push_back(MessageEntry {
 						.chatId = pSession->GetIdentifierOf(message.role),
@@ -64,12 +65,13 @@ namespace fig::gui
 					});
 				}
 			}
+			RefreshActive();
 		}
 	}
 
 	void ChatScroll::AddDummyMessage(string_cref name, Role role, MessageType msgType, string_cref message)
 	{
-		ChatMessage* pMessage = AddMessage({}, role, msgType, message, is_bot(role) or is_user(role), true);
+		ChatMessage* pMessage = CreateMessage({}, role, msgType, message, is_bot(role) or is_user(role), true);
 		pMessage->SetName(name);
 		_messages.push_back(MessageEntry {
 			.chatId = "dummy",
@@ -83,7 +85,7 @@ namespace fig::gui
 
 	void ChatScroll::AddSystemMessage(string_cref message)
 	{
-		ChatMessage* pMessage = AddMessage({}, Role::System, MessageType::SystemMessage, message, false, true);
+		ChatMessage* pMessage = CreateMessage({}, Role::System, MessageType::SystemMessage, message, false, true);
 		pMessage->SetActive(false);
 		pMessage->SetColors(Color::MessageBackgroundNavy, Color::MessageForegroundNavy, Color::MessageBorderNavy);
 		_messages.push_back(MessageEntry {
@@ -96,7 +98,7 @@ namespace fig::gui
 		});
 	}
 
-	ChatMessage* ChatScroll::AddMessage(const fig::uuid& characterId, Role role, MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete)
+	ChatMessage* ChatScroll::CreateMessage(const fig::uuid& characterId, Role role, MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete)
 	{
 		if (msgType == MessageType::Narration)
 			role = Role::Narrator;
@@ -148,6 +150,7 @@ namespace fig::gui
 			pMessage->SetMessage(message, bIsComplete);
 			pMessage->SetColors(session.GetColorsOf(role));
 			GetSizer()->Add(pMessage, 0, SizerFlag::Expand);
+
 			return pMessage;
 		}
 		else
@@ -241,6 +244,12 @@ namespace fig::gui
 		{
 			return HandleMouseWheel(event.wheel) ? EventResult::Handled : EventResult::Pass;
 		}
+
+		else if (IsUserEvent(event, UserEvent::LLMChatUnloaded))
+		{
+			RefreshActive();
+			return EventResult::Continue;
+		}
 		return EventResult::Pass;
 	}
 
@@ -273,20 +282,21 @@ namespace fig::gui
 
 	void ChatScroll::RefreshActive()
 	{
+		std::set<fig::uuid> activeMessages;
 		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
 			// Check which messages are present in the context
-			auto activeMessages = pLLM->GetActiveMessages();
+			activeMessages = pLLM->GetActiveMessages();
+		}
 
-			for (auto& message : _messages)
-			{
-				if (!message.pChatMessage)
-					continue;
+		for (auto& message : _messages)
+		{
+			if (!message.pChatMessage)
+				continue;
 
-				bool bActive = message.responseId.empty()
-					|| activeMessages.find(message.responseId) != activeMessages.end();
-				message.pChatMessage->SetActive(bActive);
-			}
+			bool bActive = message.responseId.empty()
+				|| activeMessages.find(message.responseId) != activeMessages.end();
+			message.pChatMessage->SetActive(bActive);
 		}
 	}
 
@@ -317,7 +327,7 @@ namespace fig::gui
 					(*itMsg).second->role = piece.role;
 					(*itMsg).second->msgType = piece.msgType;
 					auto characterId = pSession->GetCharacterIdOf(piece.role);
-					pEntry->pChatMessage = AddMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
+					pEntry->pChatMessage = CreateMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
 				}
 			}
 			else
@@ -341,7 +351,7 @@ namespace fig::gui
 				else
 				{
 					// Create new message to hold the piece
-					ChatMessage* pMessage = AddMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
+					ChatMessage* pMessage = CreateMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
 					_messages.emplace_back(MessageEntry {
 						.characterId = characterId,
 						.chatId = identifier,

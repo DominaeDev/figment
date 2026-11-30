@@ -47,6 +47,6 @@ namespace fig::chat
 			RemovedMessageCallback fnOnRemovedMessage;
 		};
 		std::unordered_map<CallbackId, Observer> _observers {};
-		CallbackId _nextCallbackId = 0;
+		CallbackId _nextCallbackId = 1;
 	};
 }
