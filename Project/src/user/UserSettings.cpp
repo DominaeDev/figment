@@ -12,6 +12,7 @@ namespace fig::io
 		{ UserSetting::Settings::TimeFormat,						"" },
 		{ UserSetting::Settings::DateFormat,						"" },
 		{ UserSetting::Settings::ModelPreset,						"" },
+		{ UserSetting::Settings::LoadModelOnStartup,				false },
 
 		{ UserSetting::Interface::Theme,							enum_serialize(ColorTheme::SystemDefault, ColorThemeMapping) },
 		{ UserSetting::Interface::SidePanelCollapsed,				false },

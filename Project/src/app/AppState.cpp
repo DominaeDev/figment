@@ -63,18 +63,6 @@ namespace fig
 		// Load color themes
 		AppColors::Init();
 
-		// Create main frame
-		auto windowSize = GetSettings().GetPoint2D(AppSetting::Interface::WindowSize);
-		pMainWindow = std::make_shared<Window>(Constants::Application::ApplicationName, 
-			std::max(windowSize.x, Constants::GUI::WindowMinWidth), 
-			std::max(windowSize.y, Constants::GUI::WindowMinHeight));
-		pMainWindow->CreateFrame<MainFrame>();
-
-#if !_DEBUG
-		if (GetSettings().GetBool(AppSetting::Interface::WindowMaximized))
-			SDL_MaximizeWindow(pMainWindow->GetSDLWindow().get());
-#endif
-
 		// Init Package manager
 		pPackageManager = std::make_unique<PackageManager>();
 		if (pPackageManager->Init() == FileError::NoError)
@@ -93,6 +81,19 @@ namespace fig
 
 		// Init TTS
 		pTTSBackend = std::make_unique<TTSBackend>();
+
+		// Create main frame
+		auto windowSize = GetSettings().GetPoint2D(AppSetting::Interface::WindowSize);
+		pMainWindow = std::make_shared<Window>(Constants::Application::ApplicationName, 
+			std::max(windowSize.x, Constants::GUI::WindowMinWidth), 
+			std::max(windowSize.y, Constants::GUI::WindowMinHeight));
+		pMainWindow->CreateFrame<MainFrame>();
+
+		if constexpr (not Debugging)
+		{
+			if (GetSettings().GetBool(AppSetting::Interface::WindowMaximized))
+				SDL_MaximizeWindow(pMainWindow->GetSDLWindow().get());
+		}
 	}
 
 	void Global::State::Release()

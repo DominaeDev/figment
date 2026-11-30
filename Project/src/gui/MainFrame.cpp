@@ -246,6 +246,9 @@ namespace fig::gui
 		auto theme = Global::GetUserSettings().GetColorTheme();
 		AppColors::SetTheme(theme, false);
 		PushEvent(UserEvent::ColorThemeChanged);
+
+		if (Global::GetUserSettings().GetBool(UserSetting::Settings::LoadModelOnStartup))
+			InitializeModel();
 	}
 
 	void MainFrame::OnSigningOut() noexcept
@@ -278,47 +281,7 @@ namespace fig::gui
 
 	void MainFrame::InitializeModel()
 	{
-		auto& backend = Global::GetLLMBackend();
-
-		if (!backend.IsInitialized() && !backend.IsInitializing())
-		{
-//			SetStatusBar(fig::strings::Status::LoadingModel);
-
-			// Read model settings
-			fig::data::ModelSettings modelSettings {};
-			if (auto try_model_settings = Global::GetUserContent().GetActiveModelSettings())
-				modelSettings = try_model_settings.value();
-			else
-			{
-				if constexpr (Debugging)
-				{
-					fig::data::ModelSettings modelSettings;
-					if (Success(modelSettings.LoadFromXml(fig::path { "./import/model_settings.xml" })))
-					{
-						fig::bytes buffer;
-						modelSettings.SaveToXml(buffer);
-						Global::GetUserContent().GetAssets().CreateAsset(fig::io::AssetType::ModelSettings, buffer);
-						LogLn("No model settings. Created!");
-						InitializeModel(); // Try again
-						return;
-					}
-				}
-				else
-				{
-					LogLn("No model settings.");
-					PushEvent(UserEvent::LLMModelLoadFailure);
-				}
-				return;
-			}
-
-			backend.LoadModel(modelSettings,
-				[this](int percent) {
-					PushEvent(UserEvent::LLMModelLoadingProgress, percent);
-				},
-				[this, &backend](bool bSuccess) {
-					
-				});
-		}
+		Global::GetChatOrchestrator().InitializeBackend();
 	}
 
 	EventResult MainFrame::OnEvent(fig::event& event)

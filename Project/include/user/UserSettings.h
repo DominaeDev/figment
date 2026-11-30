@@ -74,9 +74,10 @@ namespace fig::io
 		
 		namespace Settings
 		{
-			constexpr fig::io::SettingKey TimeFormat	{ "Settings", "TimeFormat" };
-			constexpr fig::io::SettingKey DateFormat	{ "Settings", "DateFormat" };
-			constexpr fig::io::SettingKey ModelPreset	{ "Settings", "ModelPreset" };
+			constexpr fig::io::SettingKey TimeFormat			{ "Settings", "TimeFormat" };
+			constexpr fig::io::SettingKey DateFormat			{ "Settings", "DateFormat" };
+			constexpr fig::io::SettingKey ModelPreset			{ "Settings", "ModelPreset" };
+			constexpr fig::io::SettingKey LoadModelOnStartup	{ "Settings", "LoadModelOnStartup" };
 		}
 	}
 

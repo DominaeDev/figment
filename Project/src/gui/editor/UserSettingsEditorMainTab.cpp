@@ -88,6 +88,13 @@ namespace fig::gui
 		pSizer->AddSpacer(6);
 		pSizer->Add(pTimeFormat, 0, SizerFlag::Expand);
 
+		CreateHorizontalLine(this, pSizer);
+
+		auto pAutoLoadModel = CreateToggle(this, pSizer, "Auto-load default model on launch", [](auto&& bOn) {
+			Global::GetUserSettings().SetBool(UserSetting::Settings::LoadModelOnStartup, bOn);
+		});
+		pAutoLoadModel->SetValue(userSettings.GetBool(UserSetting::Settings::LoadModelOnStartup), false);
+
 		return true;
 	}
 

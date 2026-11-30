@@ -31,9 +31,6 @@ namespace fig::llm
 		if (not Global::IsSignedIn())
 			return ChatError::InvalidState;
 
-		if (_bIsBusy)
-			return ChatError::Busy;
-
 		if (auto character = Global::GetUserContent().Get<Character>(characterId))
 		{
 			PromptScaffold scaffold;
@@ -83,9 +80,6 @@ namespace fig::llm
 	{
 		if (not Global::IsSignedIn())
 			return ChatError::InvalidState;
-
-		if (_bIsBusy)
-			return ChatError::Busy;
 
 		fig::uuid chatInstanceId {};
 		if (auto try_chat = Global::GetUserContent().GetAssets().FindAsset(chatLogId, AssetType::Chat, ChatAssetType::Log))
@@ -297,12 +291,6 @@ namespace fig::llm
 		case PendingAction::Type::InitializeChat:
 			InitializeChat();
 			break;
-		case PendingAction::Type::StartChat:
-			StartNewCharacterChat(_pendingAction.assetId);
-			break;
-		case PendingAction::Type::ResumeChat:
-			ResumeChat(_pendingAction.assetId);
-			break;
 		default:
 			break;
 		}
@@ -357,6 +345,9 @@ namespace fig::llm
 			}
 			return ChatError::Failed;
 		}
+		else if (backend.GetReadyState() == ReadyState::LoadingModel)
+			return ChatError::Pending;
+
 		return ChatError::NoError;
 	}
 
