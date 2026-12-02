@@ -71,32 +71,11 @@ namespace fig::io
 		SaveModifiedAssets();
 	}
 
-	const Asset& AssetManager::CreateAsset(AssetType type, const fig::uuid& parentId, const fig::uuid& folderId) noexcept
-	{
-		std::scoped_lock lock { _assetsMutex };
-
-		return CreateAsset_NoLock(make_asset_type(type), parentId, folderId);
-	}
-
 	const Asset& AssetManager::CreateAsset(AssetTypeDefinition type, const fig::uuid& parentId, const fig::uuid& folderId) noexcept
 	{
 		std::scoped_lock lock { _assetsMutex };
 
 		return CreateAsset_NoLock(type, parentId, folderId);
-	}
-
-	const Asset& AssetManager::CreateAsset(AssetType type, fig::bytes&& data, const fig::uuid& parentId, const fig::uuid& folderId, bool bChecksum) noexcept
-	{
-		std::scoped_lock lock { _assetsMutex };
-
-		return CreateAsset_NoLock(make_asset_type(type), std::move(data), parentId, folderId, bChecksum);
-	}
-
-	const Asset& AssetManager::CreateAsset(AssetType type, fig::byte_span data, const fig::uuid& parentId, const fig::uuid& folderId, bool bChecksum) noexcept
-	{
-		std::scoped_lock lock { _assetsMutex };
-
-		return CreateAsset_NoLock(make_asset_type(type), data, parentId, folderId, bChecksum);
 	}
 
 	const Asset& AssetManager::CreateAsset(AssetTypeDefinition type, fig::bytes&& data, const fig::uuid& parentId, const fig::uuid& folderId, bool bChecksum) noexcept
@@ -326,7 +305,7 @@ namespace fig::io
 		return FindAsset_NoLock(id);
 	}
 
-	fig::optional_cref<Asset> AssetManager::FindAsset(const fig::uuid& id, AssetType assetType) const noexcept
+	fig::optional_cref<Asset> AssetManager::FindAsset(const fig::uuid& id, AssetTypeDefinition assetType) const noexcept
 	{
 		std::scoped_lock lock { _assetsMutex };
 		return FindAsset_NoLock(id, assetType);
@@ -365,14 +344,6 @@ namespace fig::io
 	{
 		auto itFind = _assets.find(id);
 		if (itFind != _assets.cend())
-			return make_optional_cref(itFind->second);
-		return fig::nullref;
-	}
-
-	fig::optional_cref<Asset> AssetManager::FindAsset_NoLock(const fig::uuid& id, AssetType assetType) const noexcept
-	{
-		auto itFind = _assets.find(id);
-		if (itFind != _assets.cend() and itFind->second.type.IsOfType(assetType))
 			return make_optional_cref(itFind->second);
 		return fig::nullref;
 	}
@@ -833,7 +804,7 @@ namespace fig::io
 	size_t AssetManager::DiscardTemporaryAssets() noexcept
 	{
 		std::scoped_lock lock { _assetsMutex };
-		return remove_if(_assets, [](auto&& kvp) { return kvp.second.sync_state.file_sync == AssetSyncState::Status::Temporary; });
+		return erase_if(_assets, [](auto&& kvp) { return kvp.second.sync_state.file_sync == AssetSyncState::Status::Temporary; });
 	}
 
 	fig::optional_cref<AssetFolder> AssetManager::CreateFolder(fig::string_view name, AssetFolderType folderType, const fig::uuid& parentId)

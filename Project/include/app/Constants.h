@@ -256,6 +256,7 @@ namespace fig::Constants
 		inline const fig::handle Background = "background";
 		inline const fig::handle Appearance = "appearance";
 		inline const fig::handle Age = "age";
+		inline const fig::handle Gender = "gender";
 	}
 
 	namespace Data

@@ -46,7 +46,7 @@ namespace fig::io
 		fig::optional_cref<Asset> settingsAsset;
 
 		if (not activePresetId.empty())
-			settingsAsset = _pAssetMngr->FindAsset(activePresetId, AssetType::ModelSettings);
+			settingsAsset = _pAssetMngr->FindAsset(activePresetId, make_asset_type(AssetType::ModelSettings));
 
 		if (not settingsAsset.has_value())
 		{
@@ -400,7 +400,7 @@ namespace fig::io
 
 	std::optional<std::pair<AssetRef, AssetRef>> UserContentManager::GetChat(const fig::uuid& chatInstanceId) const
 	{
-		if (auto try_instance = _pAssetMngr->FindAsset(chatInstanceId, AssetType::Chat, ChatAssetType::Instance))
+		if (auto try_instance = _pAssetMngr->FindAsset(chatInstanceId, make_asset_type(AssetType::Chat, ChatAssetType::Instance)))
 		{
 			if (auto try_log = _pAssetMngr->FindAssetOfType(make_asset_type(AssetType::Chat, ChatAssetType::Log), (*try_instance).id))
 				return std::pair { *try_instance, *try_log };
@@ -413,7 +413,7 @@ namespace fig::io
 		if (auto cached = GetCachedTexture(pRenderer, assetId))
 			return *cached;
 		
-		if (auto find_asset = _pAssetMngr->FindAsset(assetId, AssetType::Image))
+		if (auto find_asset = _pAssetMngr->FindAsset(assetId, make_asset_type(AssetType::Image)))
 		{
 			auto& asset = *find_asset;
 			if (auto try_surface = GetCache<fig::sdl::Surface>().Get(asset.id))
@@ -677,7 +677,7 @@ namespace fig::io
 		return nullref;
 	}
 
-	bool UserContentManager::DeleteAsset(fig::uuid assetId)
+	bool UserContentManager::DeleteAsset(const fig::uuid& assetId)
 	{
 		if (assetId.empty())
 			return false;
@@ -707,6 +707,29 @@ namespace fig::io
 		return _pAssetMngr->DeleteAssets(assetIds);
 	}
 
+	size_t UserContentManager::DeleteCharacter(const fig::uuid& characterId)
+	{
+		std::vector<fig::uuid> removeAssetIds;
+		if (auto characterAsset = _pAssetMngr->FindAsset(characterId, AssetType::Character))
+		{
+			removeAssetIds.push_back(characterId);
+			
+			// Find chats with character scenario
+			if (auto scenarioAsset = _pAssetMngr->FindAssetOfType(AssetType::Scenario, characterId))
+			{
+				auto chats = _pAssetMngr->FindAssetsOfType(make_asset_type(AssetType::Chat, ChatAssetType::Instance));
+				for (auto chatRef : chats)
+				{
+					auto& chat = chatRef.get();
+					if (auto chatInstance = Get<ChatInstance>(chat.id); chatInstance.has_value() and (*chatInstance).scenarioId == (*scenarioAsset).id)
+						removeAssetIds.push_back(chat.id);
+				}
+			}
+		}
+		
+		return DeleteAssets(removeAssetIds);
+	}
+
 	fig::cref_vector<Asset> UserContentManager::GetCharacters() const noexcept
 	{ 
 		return _pAssetMngr->FindAssetsOfType(make_asset_type(AssetType::Character));
@@ -726,7 +749,7 @@ namespace fig::io
 
 	fig::uuid UserContentManager::CreateVoiceReference(const fig::uuid& characterId, const fig::data::VoiceSettings& voiceSettings)
 	{
-		if (auto character = _pAssetMngr->FindAsset(characterId, AssetType::Character); not character.has_value())
+		if (auto character = _pAssetMngr->FindAsset(characterId, make_asset_type(AssetType::Character)); not character.has_value())
 			return {}; // Not found
 
 		if (voiceSettings.voicePrint.audioData.empty())
@@ -764,7 +787,7 @@ namespace fig::io
 
 	fig::optional_cref<Asset> UserContentManager::ReplaceCoverImage(const fig::uuid& parentId, const fig::uuid& imageAssetId)
 	{
-		if (auto originalAsset = _pAssetMngr->FindAsset(imageAssetId, AssetType::Image))
+		if (auto originalAsset = _pAssetMngr->FindAsset(imageAssetId, make_asset_type(AssetType::Image)))
 		{
 			// Find prior cover asset
 			fig::uuid previousCoverId;

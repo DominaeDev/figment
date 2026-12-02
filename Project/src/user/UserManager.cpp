@@ -340,7 +340,7 @@ namespace fig::user
 
 			if (GetDatabase().DeleteProfile(profileId) == DatabaseError::NoError)
 			{
-				remove(_profiles, profileId, [](auto&& p) { return p.id; });
+				erase(_profiles, profileId, [](auto&& p) { return p.id; });
 
 				// Collect asset filenames
 				std::unordered_set<fig::path> filenames;

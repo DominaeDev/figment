@@ -646,6 +646,10 @@ namespace fig::gui
 				return EventResult::Handled;
 		}
 
+		// Pass to chat orchestrator
+		if (auto result = HandleChatEvents(event); result == EventResult::Handled)
+			return EventResult::Handled;
+
 		if (IsBroadcastEvent(event))
 		{
 			// Pass to all screens
@@ -734,6 +738,13 @@ namespace fig::gui
 				return EventResult::Handled;
 		}
 
+		return result;
+	}
+
+	EventResult MainFrame::HandleChatEvents(fig::event& event)
+	{
+		EventResult result { EventResult::Pass };
+		
 		// Pass to chat orchestrator
 		if (result = std::max(result, Global::GetChatOrchestrator().ProcessEvent(event)); result == EventResult::Handled)
 			return EventResult::Handled;

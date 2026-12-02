@@ -76,8 +76,9 @@ namespace fig::io
 			return false;
 		}
 
-		bool DeleteAsset(fig::uuid assetId);
+		bool DeleteAsset(const fig::uuid& assetId);
 		size_t DeleteAssets(std::span<fig::uuid> assetIds);
+		size_t DeleteCharacter(const fig::uuid& assetId);
 		fig::cref_vector<Asset> GetCharacters() const noexcept;
 		fig::cref_vector<Asset> GetScenarios() const noexcept;
 		fig::cref_vector<Asset> GetWorlds() const noexcept;

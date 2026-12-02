@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "data/CharacterAttribute.h"
 #include "io/XmlData.h"
@@ -16,6 +16,7 @@ namespace fig::data
 		fig::string placeholder;
 		fig::string value;
 		bool bBreak;
+		bool bNsfw;
 
 		static auto XmlFields() noexcept
 		{
@@ -35,6 +36,7 @@ namespace fig::data
 					[](auto&& value) { return enum_deserialize_flags(value, CharacterAttribute::FlagMapping); }
 				},
 				Attribute { "break", &CharacterAttributeInfo::bBreak },
+				Attribute { "nsfw", &CharacterAttributeInfo::bNsfw },
 
 				Element { "Name", &CharacterAttributeInfo::name },
 				Element { "Value", &CharacterAttributeInfo::value },

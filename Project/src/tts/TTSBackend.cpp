@@ -31,18 +31,11 @@ namespace fig::tts
 #endif
 
 		LoadTTSSettings();
-
-		// Start worker thread
-		_worker = std::jthread(std::bind_front(&TTSBackend::__Worker, this));
 	}
 
 	TTSBackend::~TTSBackend()
 	{
 		Shutdown();
-
-		// Shut down worker thread
-		_worker.request_stop();
-		_pending_cv.notify_all();
 	}
 
 	bool TTSBackend::Initialize()
@@ -85,16 +78,20 @@ namespace fig::tts
 
 		serverConfig.models = _ttsModels;
 
-		LogLn(std::format("Starting TTS backend {}", (fig::string)(*backend).id));
+		// Start worker thread
+		if (not _worker)
+			_worker = std::make_unique<std::jthread>(std::jthread(std::bind_front(&TTSBackend::__Worker, this)));
 
 		if (auto started = _pServer->Start(serverConfig))
 		{
+			LogLn(std::format("Started TTS backend {}", (fig::string)(*backend).id));
 			_status = TTSStatus::ServerStarted;
 			PushEvent(UserEvent::TTSServerStarted);
 			return true;
 		}
 		else
 		{
+			LogLn("TTS backend failed to start");
 			PushEvent(UserEvent::TTSServerShutdown);
 			return false;
 		}
@@ -106,6 +103,14 @@ namespace fig::tts
 		int32_t exitCode;
 		if (_pServer->IsRunning(exitCode))
 			_pServer->Stop();
+
+		// Shut down worker thread
+		if (_worker)
+		{
+			_worker->request_stop();
+			_pending_cv.notify_all();
+			_worker.reset();
+		}
 
 		_status = TTSStatus::Uninitialized;
 	}
@@ -121,6 +126,9 @@ namespace fig::tts
 
 	void TTSBackend::CancelAll()
 	{
+		// Shut down worker thread
+		_pending_cv.notify_all();
+
 		{
 			std::scoped_lock lock(_pending_mutex);
 			queue_clear(_pending);
@@ -153,6 +161,7 @@ namespace fig::tts
 		while (not stop.stop_requested())
 		{
 			// Block until next task
+			fig::string voiceDataBase64;
 			{
 				std::unique_lock lock(_pending_mutex);
 				_pending_cv.wait(lock, [&] {
@@ -162,6 +171,9 @@ namespace fig::tts
 					break; // Stop
 
 				request = std::move(const_cast<PendingRequest&>(_pending.front()));
+				
+				if (request.args.voiceReference.pData)
+					voiceDataBase64 = request.args.voiceReference.pData->AsBase64(); // Copy voice data
 				_pending.pop();
 			}
 
@@ -172,7 +184,7 @@ namespace fig::tts
 			}
 
 			// Do work
-			auto result = SendRequest(request.task, request.args);
+			auto result = SendRequest(request.task, request.args, voiceDataBase64);
 			
 			if (IsAsyncRequestAlive(request))
 			{
@@ -389,7 +401,7 @@ namespace fig::tts
 		_ttsBackends.LoadFromXml(fig::path { "resources/packages/tts_backends.xml" });
 	}
 
-	TTSResult TTSBackend::SendRequest(TTSTaskType task, TTSTaskArguments args)
+	TTSResult TTSBackend::SendRequest(TTSTaskType task, TTSTaskArguments args, fig::string_view voiceDataBase64)
 	{
 		if (not _pHttp->IsConnected())
 		{
@@ -404,7 +416,7 @@ namespace fig::tts
 		if (task == TTSTaskType::Speech)
 		{
 			fig::string request;
-			if (args.voiceReference.pData)
+			if (non_empty(voiceDataBase64))
 			{
 				string ref_text = args.voiceReference.referenceText;
 				request = std::format(R"({{
@@ -413,7 +425,7 @@ namespace fig::tts
 					"voice_ref": {{ "type": "base64", "data": "{2}" }},
 					"reference_text": "{3}",
 					"seed": {4}
-				}})", (fig::string)args.modelId, args.text, args.voiceReference.pData->AsBase64(), ref_text, seed);
+				}})", (fig::string)args.modelId, args.text, voiceDataBase64, ref_text, seed);
 			}
 			else
 			{

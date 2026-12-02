@@ -31,6 +31,7 @@ namespace fig::gui
 
 		CreateCharacter,
 		ImportCharacter,
+		DeleteCharacter,
 		AddedCharacter,
 		EditCharacter,
 		CreateStory,
@@ -76,6 +77,7 @@ namespace fig::gui
 		StopTextInput,
 		ColorThemeChanged,
 		UserSettingsChanged,
+		ChatSessionEnded,
 		
 		TTSServerStarted,
 		TTSServerLoadingModel,

@@ -147,14 +147,33 @@ namespace fig::gui
 	
 		menu.AddItem("Delete\u2026", Icon::DELETE)
 			.SetDelegate([this, characterId, pCharacterCard] { 
-				ShowDialogBox(std::format("Are you sure you want to delete {}?\nThis action cannot be undone.", pCharacterCard->GetName()), DialogBoxType::ConfirmCancel,
-					[this, pCharacterCard](bool bOk) {
-					if (bOk)
-						OnDeleteCard(pCharacterCard);
-				});
+				OnDeleteCharacter(pCharacterCard);
 			});
 
 		return menu.Show();
+	}
+
+	void CharacterCardList::OnDeleteCharacter(CardPtr pCard)
+	{
+		auto& characterId = pCard->GetAssetId();
+
+		if (Global::GetChatOrchestrator().IsActiveSessionParticipant(characterId))
+		{
+			ShowDialogBox("Cannot delete a character that is participating in an active chat.", DialogBoxType::Ok);
+			return;
+		}
+
+		ShowDialogBox(std::format("Are you sure you want to delete {}?\nThis action cannot be undone.", pCard->GetName()), DialogBoxType::ConfirmCancel,
+			[this, pCard](bool bOk) {
+			if (bOk)
+			{
+				if (auto count = Global::GetUserContent().DeleteCharacter(pCard->GetAssetId()))
+				{
+					PushEvent(UserEvent::DeleteCharacter, pCard->GetAssetId());
+					RefreshCards();
+				}
+			}
+		});
 	}
 
 	template class CardList<fig::data::Character>;

@@ -99,7 +99,8 @@ namespace fig::gui
 
 		for (auto& attribute : _pCharacter->GetAttributes())
 		{
-			if (attribute.id == "age")
+			if (attribute.id == Constants::CharacterAttributes::Age
+				or attribute.id == Constants::CharacterAttributes::Gender)
 				continue; // Skip
 
 			AddAttribute(attribute);
@@ -173,6 +174,7 @@ namespace fig::gui
 				.type = info.type,
 				.visibility = info.visibility,
 				.flags = info.flags,
+				.nsfw = info.bNsfw,
 			},
 		};
 	
@@ -255,9 +257,13 @@ namespace fig::gui
 
 		auto& visibilityMenu = menu.AddItem("Visibility");
 		visibilityMenu.AddCheckItem("Public", pAttribute->visibility == CharacterAttribute::Visibility::Public)
-			.SetDelegate([this, attributeIndex] { OnChangedAttributeVisibility(attributeIndex, CharacterAttribute::Visibility::Public); });
+			.SetDelegate([this, attributeIndex] { 
+				OnChangedAttributeVisibility(attributeIndex, CharacterAttribute::Visibility::Public);
+			});
 		visibilityMenu.AddCheckItem("Private", pAttribute->visibility == CharacterAttribute::Visibility::Private)
-			.SetDelegate([this, attributeIndex] { OnChangedAttributeVisibility(attributeIndex, CharacterAttribute::Visibility::Private); });
+			.SetDelegate([this, attributeIndex] { 
+				OnChangedAttributeVisibility(attributeIndex, CharacterAttribute::Visibility::Private); 
+			});
 
 		auto& priorityMenu = menu.AddItem("Priority");
 		priorityMenu.AddCheckItem("Trivial", pAttribute->flags.IsSet(CharacterAttribute::HintFlag::Trivial))
@@ -273,6 +279,16 @@ namespace fig::gui
 				flags.Flip(CharacterAttribute::HintFlag::Important); 
 				flags.Unset(CharacterAttribute::HintFlag::Trivial);
 				OnChangedAttributeFlags(attributeIndex, flags);
+			});
+
+		auto& explicitMenu = menu.AddItem("Explicit");
+		explicitMenu.AddCheckItem("Yes", pAttribute->nsfw)
+			.SetDelegate([this, attributeIndex] {
+				OnChangedAttributeExplicit(attributeIndex, true);
+			});
+		explicitMenu.AddCheckItem("No", not pAttribute->nsfw)
+			.SetDelegate([this, attributeIndex] {
+				OnChangedAttributeExplicit(attributeIndex, false);
 			});
 
 		menu.AddSeparator();
@@ -434,7 +450,7 @@ namespace fig::gui
 		if (auto itFind = std::ranges::find(_items, index, [](auto&& a) { return a.index; }); itFind != std::ranges::cend(_items))
 		{
 			auto& item = *itFind;
-			item.attribute.visibility = CharacterAttribute::Visibility::Public;
+			item.attribute.visibility = visibility;
 			SetDirty();
 		}
 	}
@@ -445,6 +461,16 @@ namespace fig::gui
 		{
 			auto& item = *itFind;
 			item.attribute.flags = flags;
+			SetDirty();
+		}
+	}
+
+	void CharacterEditorGeneralTab::OnChangedAttributeExplicit(size_t index, bool value)
+	{
+		if (auto itFind = std::ranges::find(_items, index, [](auto&& a) { return a.index; }); itFind != std::ranges::cend(_items))
+		{
+			auto& item = *itFind;
+			item.attribute.nsfw = value;
 			SetDirty();
 		}
 	}
@@ -476,16 +502,18 @@ namespace fig::gui
 		// Write attributes
 		_pCharacter->ClearAttributes();
 		
-		// Write age
-		if (auto age = _pAge->GetText(); not age.empty())
-			_pCharacter->SetAttribute("age", "Age", age);
+		// Write gender/age
+		if (auto gender = _pCharacter->gender.GetLabel(); non_empty(gender))
+			_pCharacter->SetAttribute(Constants::CharacterAttributes::Gender, "Gender", gender);
+		if (auto age = _pAge->GetText(); non_empty(age))
+			_pCharacter->SetAttribute(Constants::CharacterAttributes::Age, "Age", age);
 
 		for (auto& item : _items)
 		{
 			auto& attribute = item.attribute;
 			fig::string_view value = item.pControl->GetValue();
 
-			_pCharacter->SetAttribute(attribute.id, attribute.name, value, attribute.type, attribute.visibility, attribute.flags);
+			_pCharacter->AddAttribute(attribute);
 		}
 
 		return {};

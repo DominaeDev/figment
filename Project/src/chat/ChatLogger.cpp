@@ -76,6 +76,7 @@ namespace fig::chat
 		if (not Global::GetUserContent().LoadXmlAsset(_assetId, _log))
 			return false;
 
+		_lastSavedMessageId = GetLastMessageId();
 		_bModified = false;
 		return true;
 	}
@@ -90,12 +91,24 @@ namespace fig::chat
 		if (_assetId.empty())
 			return false;
 
+		auto lastMessageId = GetLastMessageId();
+		if (lastMessageId == _lastSavedMessageId)
+			return false; // No change
+
 		// Write
 		if (not Global::GetUserContent().UpdateAsset(_assetId, _log))
 			return false;
 
+		_lastSavedMessageId = lastMessageId;
 		_bModified = false;
 		return true;
+	}
+
+	fig::uuid ChatLogger::GetLastMessageId()
+	{
+		if (auto& log = _log.GetMessages(); non_empty(log))
+			return log.back().subMessageId;
+		return {};
 	}
 
 	const std::vector<fig::data::ChatMessage>& ChatLogger::GetLogMessages() const noexcept

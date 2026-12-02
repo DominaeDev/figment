@@ -105,6 +105,7 @@ namespace fig::gui
 		}
 
 		EventResult BroadcastEvent(fig::event& event);
+		EventResult HandleChatEvents(fig::event& event);
 		bool HandleStatusBarEvents(fig::event& event);
 
 		bool AutoSignIn() noexcept;

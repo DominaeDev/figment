@@ -1,10 +1,10 @@
 ﻿#include <pch.h>
 #include "gui/ChatList.h"
 #include "gui/Area.h"
-
 #include "app/AppState.h"
 #include "gui/VerticalSizer.h"
 #include "gui/ChatListItem.h"
+#include "llm/ChatOrchestrator.h"
 
 using namespace fig::io;
 using namespace fig::user;
@@ -293,13 +293,23 @@ namespace fig::gui
 
 	void ChatList::OnItemEvent(ChatListItem& item, ChatListItemEvent event)
 	{
+		Item* pItem = nullptr;
+		size_t index {};
+		if (auto itFind = std::ranges::find(_items, &item, [](auto&& i) { return i.pListItem.get(); }); itFind != std::ranges::cend(_items))
+		{
+			pItem = &(*itFind);
+			index = std::distance(_items.begin(), itFind);
+		}
+		else
+			return;
+
 		switch (event)
 		{
 		case ChatListItemEvent::Refresh:
 			Reorder();
 			break;
 		case ChatListItemEvent::Delete:
-			DeleteChat(item);
+			DeleteChat(*pItem);
 			break;
 		case ChatListItemEvent::DeleteArchive:
 			DeleteArchivedChats();
@@ -307,16 +317,22 @@ namespace fig::gui
 		}
 	}
 
-	void ChatList::DeleteChat(ChatListItem& item)
+	void ChatList::DeleteChat(Item& item)
 	{
-		if (auto try_item = std::ranges::find_if(_items, [&item](auto& i) { 
-			return i.pListItem.get() == &item;
-		}); try_item != std::ranges::end(_items))
+		if (non_empty(item.chatLogId) and item.chatLogId == Global::GetChatOrchestrator().GetActiveChatIds().second)
 		{
-			if (Global::GetUserContent().DeleteAsset((*try_item).chatInstanceId))
+			ShowDialogBox("Cannot delete an active chat.", DialogBoxType::Ok);
+			return;
+		}
+
+		if (Global::GetUserContent().DeleteAsset(item.chatInstanceId))
+		{
+			auto pListItem = item.pListItem;
+			if (fig::erase_if(_items, [id = item.chatInstanceId](auto&& i) { 
+				return i.chatInstanceId == id;
+			}))
 			{
-				DestroyChild((*try_item).pListItem);
-				_items.erase(try_item);
+				DestroyChild(pListItem);
 				Reorder();
 			}
 		}

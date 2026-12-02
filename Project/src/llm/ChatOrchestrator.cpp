@@ -82,7 +82,7 @@ namespace fig::llm
 			return ChatError::InvalidState;
 
 		fig::uuid chatInstanceId {};
-		if (auto try_chat = Global::GetUserContent().GetAssets().FindAsset(chatLogId, AssetType::Chat, ChatAssetType::Log))
+		if (auto try_chat = Global::GetUserContent().GetAssets().FindAsset(chatLogId, make_asset_type(AssetType::Chat, ChatAssetType::Log)))
 			chatInstanceId = (*try_chat).parent_id;
 		else
 			return ChatError::NotFound;
@@ -164,6 +164,8 @@ namespace fig::llm
 			_pActiveSession.reset();
 			_chatInstanceId = {};
 			_chatLogId = {};
+
+			PushEvent(UserEvent::ChatSessionEnded);
 			return true;
 		}
 		return false;
@@ -296,6 +298,17 @@ namespace fig::llm
 		}
 
 		_pendingAction = {};
+	}
+
+	bool ChatOrchestrator::IsActiveSessionParticipant(const fig::uuid& characterId) const
+	{
+		if (_pActiveSession)
+		{
+			auto participants = _pActiveSession->GetStaging().GetCharacterIds();
+			if (auto itFind = std::ranges::find(participants, characterId); itFind != std::ranges::cend(participants))
+				return true;
+		}
+		return false;
 	}
 
 	ChatError ChatOrchestrator::InitializeBackend()

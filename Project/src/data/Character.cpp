@@ -104,11 +104,8 @@ namespace fig::data
 	void Character::SaveToXml(fig::bytes& buffer) const
 	{
 		XmlWriter xml(XmlRootName);
-
 		auto root = xml.GetRoot();
-
 		Serialize(root, *this);
-		
 		xml.WriteToMemory(buffer);
 	}
 
@@ -126,35 +123,50 @@ namespace fig::data
 		return std::nullopt;
 	}
 
-	const CharacterAttribute& Character::SetAttribute(const fig::handle& attributeId, fig::string_view label, fig::string_view content, CharacterAttribute::ValueType format, CharacterAttribute::Visibility visibility, CharacterAttribute::HintFlags flags)
+	const CharacterAttribute& Character::AddAttribute(const CharacterAttribute& attribute)
 	{
-		fig::handle id = attributeId;
+		fig::handle id = attribute.id;;
 		if (id.empty())
-			id = fig::handle { label };
+			id = fig::handle { attribute.name };
 
 		// Update existing
 		if (auto try_attribute = FindAttribute(id))
 		{
-			auto& attribute = try_attribute.value();
-			attribute.name = fig::string { label };
-			attribute.value = fig::string { content };
-			attribute.type = format;
-			attribute.visibility = visibility;
-			attribute.flags = flags;
+			auto& attrib = try_attribute.value();
+			attrib.name = attribute.name;
+			attrib.value = attribute.value;
+			attrib.type = attribute.type;
+			attrib.visibility = attribute.visibility;
+			attrib.flags = attribute.flags;
+			attrib.nsfw = attribute.nsfw;
 			return attribute;
 		}
 
 		// Add new
 		_attributes.emplace_back(CharacterAttribute {
 			.id = id,
+			.name = attribute.name,
+			.value = attribute.value,
+			.type = attribute.type,
+			.visibility = attribute.visibility,
+			.flags = attribute.flags,
+			.nsfw = attribute.nsfw,
+		});
+
+		_bDirtyContext = true;
+		return _attributes.back();
+	}
+
+	const CharacterAttribute& Character::SetAttribute(const fig::handle& attributeId, fig::string_view label, fig::string_view content, CharacterAttribute::ValueType format, CharacterAttribute::Visibility visibility, CharacterAttribute::HintFlags flags)
+	{
+		return AddAttribute(CharacterAttribute {
+			.id = attributeId,
 			.name = fig::string { label },
 			.value = fig::string { content },
 			.type = format,
 			.visibility = visibility,
 			.flags = flags,
 		});
-		_bDirtyContext = true;
-		return _attributes.back();
 	}
 
 	bool Character::RemoveAttribute(const fig::handle& attributeId)

@@ -45,6 +45,7 @@ namespace fig::gui
 		void OnChangedAttributeValueType(size_t index, fig::data::CharacterAttribute::ValueType valueType);
 		void OnChangedAttributeVisibility(size_t index, fig::data::CharacterAttribute::Visibility visibility);
 		void OnChangedAttributeFlags(size_t index, fig::data::CharacterAttribute::HintFlags flags);
+		void OnChangedAttributeExplicit(size_t index, bool value);
 
 		void ShowAttributesMenu();
 		void OnAttributeSettingsMenu(size_t attributeIndex);

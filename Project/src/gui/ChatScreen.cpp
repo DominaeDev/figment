@@ -30,6 +30,7 @@
 #include "llm/LLMUtility.h"
 #include "llm/ChatOrchestrator.h"
 #include "text/TextEvaluator.h"
+#include "audio/AudioManager.h"
 
 using namespace fig::llm;
 using namespace fig::data;
@@ -119,9 +120,10 @@ namespace fig::gui
 			_pChatScroll->SetSession(pSession);
 			_pInfoPanel->SetSession(pSession);
 			_pBackground->SetSession(pSession);
+			_pBehindChat->SetVisible(true);
+			_pBehindChat->SetAlpha(0.3f);
 			
-			auto [instanceId, logId] = Global::GetChatOrchestrator().GetChatIds();
-			_chatLogId = logId;
+			_chatLogId = Global::GetChatOrchestrator().GetActiveChatIds().second;
 		}
 		else
 		{
@@ -378,6 +380,10 @@ namespace fig::gui
 			{
 				ShowOverlayButtons(true);
 			}
+		}
+		else if (IsUserEvent(event, UserEvent::ChatSessionEnded))
+		{
+			Global::GetAudioManager().StopAllSounds();
 		}
 
 		return Screen::OnEvent(event);

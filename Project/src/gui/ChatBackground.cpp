@@ -20,10 +20,20 @@ namespace fig::gui
 	{
 		if (auto pSession = wpSession.lock())
 		{
-			if (auto try_background = Global::GetUserContent().GetBackgroundForCharacter(pSession->GetCharacterIdOf(Role::Bot1)))
+			auto characterId = pSession->GetCharacterIdOf(Role::Bot1);
+			if (auto try_background = Global::GetUserContent().GetBackgroundForCharacter(characterId))
 			{
 				// Success
 				SetImage((*try_background).id);
+				SetBlur(4.0f);
+				SetVisible(true);
+				return;
+			}
+			else if (auto try_portrait = Global::GetUserContent().GetLargePortraitForCharacter(characterId))
+			{
+				// Success
+				SetImage((*try_portrait).id);
+				SetBlur(4.0f);
 				SetVisible(true);
 				return;
 			}

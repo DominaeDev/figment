@@ -22,6 +22,7 @@ namespace fig::chat
 	private:
 		void OnMessage(const MessagePoller::Message& piece);
 		void OnRemovedMessage(const MessagePoller::RemovedMessage& removed);
+		fig::uuid GetLastMessageId();
 		
 		fig::uuid _assetId;
 		fig::uuid _parentId;
@@ -29,5 +30,6 @@ namespace fig::chat
 		fig::observer_ptr<ChatSession> _pSession;
 		uint32_t _pollerId {};
 		bool _bModified {};
+		fig::uuid _lastSavedMessageId {};
 	};
 }

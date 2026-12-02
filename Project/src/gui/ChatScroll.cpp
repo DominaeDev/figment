@@ -367,7 +367,8 @@ namespace fig::gui
 
 			if (piece.complete)
 			{
-				RefreshActive();
+				// Save
+				pSession->Save();
 
 				// Enqueue TTS
 				if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role))
@@ -379,6 +380,8 @@ namespace fig::gui
 							_audioResultQueue.Add(std::move(result));
 					}
 				}
+
+				RefreshActive();
 			}
 		}
 	}

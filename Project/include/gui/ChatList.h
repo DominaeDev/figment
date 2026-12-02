@@ -28,15 +28,7 @@ namespace fig::gui
 
 		fig::observer_ptr<Control> CreateHeader(fig::string_view text);
 		void OnItemEvent(ChatListItem& item, ChatListItemEvent event);
-
-		void ShowChats(const fig::io::ChatCollection& chatInstances);
-		void DeleteChat(ChatListItem& item);
-		void DeleteArchivedChats();
-
-	private:
-		void Sort(fig::io::SortBy sortBy, fig::io::OrderBy orderBy);
-		void Filter(fig::io::ChatFilterFlags filterBy, const fig::string& search_string);
-		
+				
 		enum class TimeBucket
 		{
 			LessThan5Minutes = 0,
@@ -60,6 +52,14 @@ namespace fig::gui
 
 			bool FindParticipant(const SearchQuery& query) noexcept;
 		};
+
+		void ShowChats(const fig::io::ChatCollection& chatInstances);
+		void DeleteChat(Item& item);
+		void DeleteArchivedChats();
+
+	private:
+		void Sort(fig::io::SortBy sortBy, fig::io::OrderBy orderBy);
+		void Filter(fig::io::ChatFilterFlags filterBy, const fig::string& search_string);
 
 		static TimeBucket GetTimeBucket(fig::timestamp then, fig::timestamp now) noexcept;
 

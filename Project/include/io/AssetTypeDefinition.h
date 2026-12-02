@@ -77,12 +77,26 @@ namespace fig::io
 		uint8_t format {};
 		uint8_t reserved_ {};
 
+		constexpr AssetTypeDefinition() = default;
+		constexpr AssetTypeDefinition(const AssetType& assetType) : type { static_cast<uint8_t>(assetType) }
+		{}
+		constexpr AssetTypeDefinition(const AssetTypeDefinition&) = default;
+		constexpr AssetTypeDefinition(AssetTypeDefinition&&) = default;
+		constexpr explicit AssetTypeDefinition(uint8_t _type, uint8_t _subtype = 0, uint8_t _format = 0) :
+			type { _type },
+			subtype { _subtype },
+			format { _format }
+		{}
+
+		AssetTypeDefinition& operator= (const AssetTypeDefinition&) = default;
+		AssetTypeDefinition& operator= (AssetTypeDefinition&&) = default;
+
 		static constexpr AssetTypeDefinition FromRaw(uint32_t value)
 		{
 			return AssetTypeDefinition {
-				.type { static_cast<uint8_t>(value) },
-				.subtype { static_cast<uint8_t>(value >> 8) },
-				.format { static_cast<uint8_t>(value >> 16) },
+				static_cast<uint8_t>(value),
+				static_cast<uint8_t>(value >> 8),
+				static_cast<uint8_t>(value >> 16),
 			};
 		}
 
@@ -153,7 +167,7 @@ namespace fig::io
 	inline constexpr AssetTypeDefinition make_asset_type(AssetType asset_type)
 	{
 		return AssetTypeDefinition {
-			.type = static_cast<uint8_t>(asset_type),
+			static_cast<uint8_t>(asset_type),
 		};
 	}
 
@@ -161,27 +175,28 @@ namespace fig::io
 	inline constexpr AssetTypeDefinition make_asset_type(AssetType asset_type, T subtype)
 	{
 		return AssetTypeDefinition {
-			.type = static_cast<uint8_t>(asset_type),
-			.subtype = static_cast<uint8_t>(subtype),
+			static_cast<uint8_t>(asset_type),
+			static_cast<uint8_t>(subtype),
 		};
 	}
 
 	inline constexpr AssetTypeDefinition make_asset_type(AssetType asset_type, DataFormat format)
 	{
 		return AssetTypeDefinition {
-			.type = static_cast<uint8_t>(asset_type),
-			.format = static_cast<uint8_t>(format),
+			static_cast<uint8_t>(asset_type),
+			0,
+			static_cast<uint8_t>(format),
 		};
 	}
 
 	template<asset_subtype_type T>
 	inline constexpr AssetTypeDefinition make_asset_type(AssetType asset_type, T subtype, DataFormat format)
 	{
-		AssetTypeDefinition type;
-		type.type = static_cast<uint8_t>(asset_type);
-		type.subtype = static_cast<uint8_t>(subtype);
-		type.format = static_cast<uint8_t>(format);
-		return type;
+		return AssetTypeDefinition {
+			static_cast<uint8_t>(asset_type),
+			static_cast<uint8_t>(subtype),
+			static_cast<uint8_t>(format),
+		};
 	}
 }
 

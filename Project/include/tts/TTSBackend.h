@@ -47,7 +47,7 @@ namespace fig::tts
 		std::vector<fig::tts::TTSBackendInfo> GetBackendSettings() const;
 
 	protected:
-		TTSResult SendRequest(TTSTaskType task, TTSTaskArguments args);
+		TTSResult SendRequest(TTSTaskType task, TTSTaskArguments args, fig::string_view voiceDataBase64);
 		void LoadTTSSettings();
 		bool CheckHealth();
 		fig::optional_cref<TTSBackendInfo> GetActiveBackend() const;
@@ -78,7 +78,7 @@ namespace fig::tts
 		std::atomic<uint64_t> _next_id { 0 };
 
 		void __Worker(std::stop_token stop);
-		std::jthread _worker;
+		std::unique_ptr<std::jthread> _worker;
 	};
 }
 

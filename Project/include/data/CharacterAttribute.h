@@ -36,6 +36,7 @@ namespace fig::data
 		ValueType type {};
 		Visibility visibility {};
 		HintFlags flags {};
+		bool nsfw {};
 
 		static const std::map<CharacterAttribute::ValueType, fig::string> ValueTypeMapping;
 		static const std::map<CharacterAttribute::Visibility, fig::string> VisibilityMapping;
@@ -58,6 +59,8 @@ namespace fig::data
 					[](auto& value) -> fig::string { return encode_csv(CharacterAttribute::HintFlags::Serialize(value, FlagMapping)); },
 					[](const fig::string& value) { return CharacterAttribute::HintFlags::Deserialize(decode_csv(value), FlagMapping); }
 				},
+				Attribute { "nsfw", &CharacterAttribute::nsfw }
+					.SkipEmpty(),
 				Element { "Label", &CharacterAttribute::name },
 				Element { "Value", &CharacterAttribute::value }
 			);

@@ -46,9 +46,6 @@ namespace fig::io
 		explicit AssetManager(const fig::user::UserProfile& profile, const fig::auth::AuthKey& authKey, int32_t worker_threads = 2);
 		virtual ~AssetManager();
 
-		const Asset& CreateAsset(AssetType type, const fig::uuid& parent = {}, const fig::uuid& folderId = {}) noexcept;
-		const Asset& CreateAsset(AssetType type, fig::bytes&& data, const fig::uuid& parent = {}, const fig::uuid& folderId = {}, bool bChecksum = false) noexcept;
-		const Asset& CreateAsset(AssetType type, fig::byte_span data, const fig::uuid& parent = {}, const fig::uuid& folderId = {}, bool bChecksum = false) noexcept;
 		const Asset& CreateAsset(AssetTypeDefinition type, const fig::uuid& parent = {}, const fig::uuid& folderId = {}) noexcept;
 		const Asset& CreateAsset(AssetTypeDefinition type, fig::bytes&& data, const fig::uuid& parent = {}, const fig::uuid& folderId = {}, bool bChecksum = false) noexcept;
 		const Asset& CreateAsset(AssetTypeDefinition type, fig::byte_span data, const fig::uuid& parent = {}, const fig::uuid& folderId = {}, bool bChecksum = false) noexcept;
@@ -73,13 +70,7 @@ namespace fig::io
 
 		fig::cref_vector<Asset> GetAllAssets() const noexcept;
 		fig::optional_cref<Asset> FindAsset(const fig::uuid& assetId) const noexcept;
-		fig::optional_cref<Asset> FindAsset(const fig::uuid& assetId, AssetType assetType) const noexcept;
-		template<asset_subtype_type T>
-		fig::optional_cref<Asset> FindAsset(const fig::uuid& assetId, AssetType assetType, T subtype) const noexcept
-		{
-			std::scoped_lock lock { _assetsMutex };
-			return FindAsset_NoLock(assetId, make_asset_type(assetType, subtype));
-		}
+		fig::optional_cref<Asset> FindAsset(const fig::uuid& assetId, AssetTypeDefinition assetType) const noexcept;
 		fig::optional_cref<Asset> FindAssetOfType(AssetTypeDefinition type, const fig::uuid& parentId = {}) const noexcept;
 		fig::cref_vector<Asset> FindAssetsOfType(AssetTypeDefinition type, const fig::uuid& parentId = {}) const noexcept;
 
@@ -140,7 +131,6 @@ namespace fig::io
 		fig::expected_ref<Asset, FileError> LoadAsset_NoLock(Asset& asset) noexcept;
 		fig::expected_ref<Asset, FileError> LoadAssetMeta_NoLock(Asset& asset) noexcept;
 		fig::optional_cref<Asset> FindAsset_NoLock(const fig::uuid& assetId) const noexcept;
-		fig::optional_cref<Asset> FindAsset_NoLock(const fig::uuid& assetId, AssetType assetType) const noexcept;
 		fig::optional_cref<Asset> FindAsset_NoLock(const fig::uuid& assetId, AssetTypeDefinition assetType) const noexcept;
 		int32_t GetAssetDepth_NoLock(const fig::uuid& id, std::unordered_map<fig::uuid, int32_t>& depthCache, int32_t depth = 0) const noexcept;
 		int32_t GetFolderDepth_NoLock(const fig::uuid& id, std::unordered_map<fig::uuid, int32_t>& depthCache, int32_t depth = 0) const noexcept;

@@ -17,7 +17,7 @@
 		</Attribute>
 		<Attribute id="species" type="options">
 			<Name>Species / Race</Name>
-			<Options>Demihuman, Demon, Dwarf, Elf, Fairy, Gnome, Goblin, Halfling, Imp, Kobold, Mermaid, Minotaur, Nymph, Orc, Satyr, Troll</Options>
+			<Options>Demihuman, Demon, Dwarf, Elf, Fairy, Gnome, Goblin, Halfling, Human, Imp, Kobold, Mermaid, Minotaur, Nymph, Orc, Satyr, Troll</Options>
 		</Attribute>
 		<Attribute id="speech" type="text" visibility="private">
 			<Name>Speech</Name>
@@ -35,6 +35,9 @@
 		</Attribute>
 		<Attribute id="eyes" type="text" flags="trivial">
 			<Name>Eyes</Name>
+		</Attribute>
+		<Attribute id="face" type="text" flags="trivial">
+			<Name>Face</Name>
 		</Attribute>
 		<Attribute id="body" type="text" flags="trivial">
 			<Name>Body</Name>
@@ -78,16 +81,16 @@
 		</Attribute>
 	</Group>
 	<Group name="Intimacy">
-		<Attribute id="sexuality" type="options" visibility="private">
+		<Attribute id="sexuality" type="options" visibility="private" nsfw="true">
 			<Name>Sexuality</Name>
 			<Options>Heterosexual, Bisexual, Homosexual</Options>
 			<Value>Heterosexual</Value>
 		</Attribute>
-		<Attribute id="likes" type="list" visibility="private">
+		<Attribute id="likes" type="list" visibility="private" nsfw="true">
 			<Name>Turn-ons</Name>
 			<Placeholder>Enter a list of turn-ons, separated by comma.</Placeholder>
 		</Attribute>
-		<Attribute id="dislikes" type="list" visibility="private">
+		<Attribute id="dislikes" type="list" visibility="private" nsfw="true">
 			<Name>Turn-offs</Name>
 			<Placeholder>Enter a list of turn-ons, separated by comma.</Placeholder>
 		</Attribute>

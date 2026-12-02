@@ -441,15 +441,18 @@ namespace fig::io
 		for (auto const& chunk : assets | std::views::chunk(32))
 		{
 			SqlTransaction transaction(_pDB);
-			for (auto const& asset : chunk)
+			for (auto const& assetRef : chunk)
 			{
+				auto& asset = assetRef.get();
 				if (auto upsert_result = UpsertAsset(asset); Success(upsert_result))
 				{
-					LogLn(std::format("Upserted {}", (fig::string)asset.get().id));
+					LogLn(std::format("Upserted {}", (fig::string)asset.id));
 				}
 				else
 				{
-					LogLn(std::format("SQLError when upserting {} [parent: {}]", (fig::string)asset.get().id, (fig::string)asset.get().parent_id));
+					auto assetType = asset.type.type;
+					auto subType = asset.type.subtype;
+					LogLn(std::format("SQLError when upserting {0} [Type:0x{2:02X}, 0x{3:02X}] [parent: {1}]", (fig::string)asset.id, (fig::string)asset.parent_id, assetType, subType));
 					return std::unexpected(upsert_result);
 				}
 			}

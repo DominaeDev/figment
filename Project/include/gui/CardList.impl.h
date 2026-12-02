@@ -223,13 +223,8 @@ namespace fig::gui
 	template <typename T>
 	void CardList<T>::OnDeleteCard(CardPtr pCard)
 	{
-		if (auto try_card = std::ranges::find_if(_cards, [pCard](auto& c) {
-			return c.get() == pCard;
-			}); try_card != std::ranges::end(_cards))
-		{
-			if (Global::GetUserContent().DeleteAsset((*try_card)->GetAssetId()))
-				RefreshCards();
-		}
+		if (Global::GetUserContent().DeleteAsset(pCard->GetAssetId()))
+			RefreshCards();
 	}
 
 	template <typename T>

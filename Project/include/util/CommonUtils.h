@@ -196,7 +196,7 @@ namespace fig
 
 	template <std::ranges::forward_range Range, typename Value, typename Proj = std::identity>
 		requires std::indirect_binary_predicate<std::ranges::equal_to, std::projected<std::ranges::iterator_t<Range>, Proj>, const Value*>
-	constexpr bool remove(Range&& range, const Value& value, Proj proj = {})
+	constexpr bool erase(Range&& range, const Value& value, Proj proj = {})
 	{
 		if (auto it = std::ranges::remove(range, value, std::move(proj)).begin(); it != std::ranges::cend(range))
 		{
@@ -207,7 +207,7 @@ namespace fig
 	}
 
 	template <typename Container, typename Pred, typename Proj = std::identity>
-	constexpr std::size_t remove_if(Container& container, Pred pred, Proj proj = {})
+	constexpr std::size_t erase_if(Container& container, Pred pred, Proj proj = {})
 	{
 		return std::erase_if(container, [&](const auto& element) {
 			return std::invoke(pred, std::invoke(proj, element));
@@ -216,7 +216,7 @@ namespace fig
 
 	template<std::ranges::range R, typename T>
 		requires std::same_as<std::ranges::range_value_t<R>, T>
-	inline constexpr bool remove(const R& cont, const T& value)
+	inline constexpr bool erase(R& cont, const T& value)
 	{
 		if (auto e = std::ranges::remove(cont, value); e.begin() != e.end())
 		{

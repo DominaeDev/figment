@@ -40,6 +40,7 @@ namespace fig::data
 		std::optional<fig::string> GetAttribute(const fig::handle& attributeId) const noexcept;
 		const std::vector<CharacterAttribute>& GetAttributes() const noexcept { return _attributes; }
 		const CharacterAttribute& SetAttribute(const fig::handle& attributeId, fig::string_view name, fig::string_view content, CharacterAttribute::ValueType format = CharacterAttribute::ValueType::ShortText, CharacterAttribute::Visibility visibility = CharacterAttribute::Visibility::Public, CharacterAttribute::HintFlags flags = {});
+		const CharacterAttribute& AddAttribute(const CharacterAttribute& attribute);
 		bool RemoveAttribute(const fig::handle& attributeId);
 		void ClearAttributes();
 

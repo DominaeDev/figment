@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "io/Xml.h"
 #include "io/Error.h"
@@ -218,6 +218,14 @@ namespace fig::data
 					using FieldType = std::decay_t<decltype(field)>;
 					using ValueType = FieldType::ValueType;
 					auto& member = object.*(field.member_ptr);
+
+					if constexpr (std::is_same_v<ValueType, bool>)
+					{
+						if (field.name == "nsfw" and member)
+						{
+							int k = 0;
+						}
+					}
 
 					// Attribute
 					if constexpr (IsSpecializationOf<FieldType, Attribute>::value)

@@ -32,13 +32,15 @@ namespace fig::llm
 		bool HasActiveSession() const noexcept { return (bool)_pActiveSession; }
 		std::shared_ptr<fig::chat::ChatSession> GetActiveSession() noexcept { return _pActiveSession; }
 		fig::optional_cref<fig::chat::ChatStaging> GetActiveStaging() const noexcept;
-		std::pair<fig::uuid, fig::uuid> GetChatIds() const { return { _chatInstanceId, _chatLogId }; }
+		std::pair<fig::uuid, fig::uuid> GetActiveChatIds() const { return { _chatInstanceId, _chatLogId }; }
 		bool IsBusy() const noexcept { return _pendingAction.type != PendingAction::Type::None; }
 		void Cancel();
 
 		fig::gui::EventResult ProcessEvent(fig::event& event);
 
 		void ExecutePendingAction();
+
+		bool IsActiveSessionParticipant(const fig::uuid& characterId) const;
 
 	private:
 		ChatError CreateSession(fig::uuid chatInstanceId, fig::uuid chatLogId, const fig::chat::ChatStaging& staging);
