@@ -219,14 +219,6 @@ namespace fig::data
 					using ValueType = FieldType::ValueType;
 					auto& member = object.*(field.member_ptr);
 
-					if constexpr (std::is_same_v<ValueType, bool>)
-					{
-						if (field.name == "nsfw" and member)
-						{
-							int k = 0;
-						}
-					}
-
 					// Attribute
 					if constexpr (IsSpecializationOf<FieldType, Attribute>::value)
 					{

@@ -32,3 +32,5 @@ constexpr bool WindowsBuild = false;
 #endif
 
 #include "Figment.h"
+#include "io/ContentManager.h"
+#include "io/AssetCache.h"
