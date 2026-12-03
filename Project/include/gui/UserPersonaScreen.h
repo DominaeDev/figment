@@ -2,6 +2,7 @@
 
 #include "gui/Screen.h"
 #include "gui/GUICommon.h"
+#include "gui/FilterFlags.h"
 
 namespace fig::gui
 {
@@ -30,6 +31,8 @@ namespace fig::gui
 
 		fig::string _search_text;
 		float _fSearchTimer {};
+
+		FilterFlags _filter;
 	};
 
 	template <>

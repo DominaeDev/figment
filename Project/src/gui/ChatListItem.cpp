@@ -180,8 +180,7 @@ namespace fig::gui
 			menu.AddItem("Filter chats by this character")
 				.SetEnabled(not _primaryCharacterId.empty())
 				.SetDelegate([this]() {
-					auto flags = Global::GetUserSettings().GetChatListFilter();
-					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, _primaryCharacterId);
+					PushEvent(UserEvent::NavigateToChatList, 1, _primaryCharacterId);
 				});
 			if constexpr (Debugging)
 			{
@@ -235,8 +234,7 @@ namespace fig::gui
 			menu.AddItem("Filter chats by this character")
 				.SetEnabled(not _primaryCharacterId.empty())
 				.SetDelegate([this]() {
-					auto flags = Global::GetUserSettings().GetChatListFilter();
-					PushEvent(UserEvent::NavigateToChatList, flags.IsSet(ChatFilterFlag::Hidden) ? 1 : 0, _primaryCharacterId);
+					PushEvent(UserEvent::NavigateToChatList, 1, _primaryCharacterId);
 				});
 
 			menu.AddItem("Unarchive", Icon::UNARCHIVE)
@@ -281,12 +279,11 @@ namespace fig::gui
 		_searchIndex = std::make_unique<SearchIndex>(index);
 	}
 
-	bool ChatListItem::MatchesFlags(fig::io::ChatFilterFlags filter) const noexcept
+	bool ChatListItem::MatchesFlags(ChatFilterFlags filter) const noexcept
 	{
 		auto userSettings = Global::GetUserContent().GetUserSettings(_chatInstanceId);
 		if (filter.IsSet(ChatFilterFlag::Hidden) != userSettings.HasFlag(AssetUserSettings::Flag::Hidden))
 			return false;
-
 		if (filter.IsSet(ChatFilterFlag::Starred) and not userSettings.HasFlag(AssetUserSettings::Flag::Favorite))
 			return false;
 		return true;

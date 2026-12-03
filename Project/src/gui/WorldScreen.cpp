@@ -5,7 +5,10 @@
 
 namespace fig::gui
 {
-	WorldScreen::WorldScreen(Frame* pParent) : CardListScreen(pParent, "Worlds")
+	constexpr FilterFlags DefaultWorldFilterFlags { FilterFlag::SourceCreated, FilterFlag::SourceImported  };
+
+	WorldScreen::WorldScreen(Frame* pParent) : CardListScreen(pParent, "Worlds"),
+		_filter { DefaultWorldFilterFlags }
 	{
 	}
 
@@ -42,19 +45,15 @@ namespace fig::gui
 	void WorldScreen::ShowFilteringMenu() noexcept
 	{
 		auto SetFilter = [this](FilterFlags filtering) {
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::WorldList::Filtering, filtering, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter = filtering;
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto ToggleFilter = [this](FilterFlag flag) {
-			auto [filter, _] = GetFiltering();
-			filter.Flip(flag);
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::WorldList::Filtering, filter, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter.Flip(flag);
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto [filter, _] = GetFiltering();
@@ -103,20 +102,16 @@ namespace fig::gui
 			});
 
 		menu.AddSeparator();
-		menu.AddItem("Clear filter")
+		menu.AddItem("Clear filters")
 			.SetDelegate([=, this] {
 				SetFilter(DefaultWorldFilterFlags);
 			});
 		menu.Show(fig::point { _pFilteringButton->GetAbsoluteX(), _pFilteringButton->GetAbsoluteY() + _pFilteringButton->GetHeight() });
 	}
 
-	std::pair<fig::io::FilterFlags, bool> WorldScreen::GetFiltering() const noexcept
+	std::pair<FilterFlags, bool> WorldScreen::GetFiltering() const noexcept
 	{
-		FilterFlags flags = DefaultWorldFilterFlags;
-		if (Global::IsSignedIn())
-			flags = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::WorldList::Filtering, DefaultWorldFilterFlags, FilterFlagMapping);
-		
-		return std::pair { flags, flags == DefaultWorldFilterFlags };
+		return std::pair { _filter, _filter == DefaultWorldFilterFlags };
 	}
 
 	template class CardListScreen<fig::data::World>;

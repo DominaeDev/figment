@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "gui/ScrollPanel.h"
-#include "io/ContentManager.h"
+#include "gui/ChatListItem.h"
 
 namespace fig::gui
 {
@@ -18,7 +18,8 @@ namespace fig::gui
 		void ShowAllChats();
 		void ShowChatsWith(const fig::uuid& characterId);
 
-		void SetFilter(const fig::string& filter) noexcept;
+		void SetFilter(ChatFilterFlags filter) noexcept;
+		void SetSearchQuery(const fig::string& query) noexcept;
 		void Reorder();
 		void Clear();
 
@@ -59,13 +60,15 @@ namespace fig::gui
 
 	private:
 		void Sort(fig::io::SortBy sortBy, fig::io::OrderBy orderBy);
-		void Filter(fig::io::ChatFilterFlags filterBy, const fig::string& search_string);
+		void Filter(ChatFilterFlags filterBy, const fig::string& search_string);
 
 		static TimeBucket GetTimeBucket(fig::timestamp then, fig::timestamp now) noexcept;
 
 		std::vector<Item> _items;
 		fig::observer_ptr<VerticalSizer> _pVerticalSizer;
 		std::vector<fig::observer_ptr<Control>> _labels;
+		
+		ChatFilterFlags _filter;
 		fig::string _filterString;
 
 	};

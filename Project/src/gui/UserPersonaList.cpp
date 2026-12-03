@@ -50,7 +50,15 @@ namespace fig::gui
 		}
 	}
 
-	void UserPersonaList::SetFilter(const fig::string& search_string) noexcept
+	void UserPersonaList::SetFilter(FilterFlags filter) noexcept
+	{
+		_filter = filter;
+
+		Reorder();
+		ResetScroll();
+	}
+
+	void UserPersonaList::SetSearchQuery(const fig::string& search_string) noexcept
 	{
 		_filterString = search_string;
 
@@ -239,8 +247,7 @@ namespace fig::gui
 	{
 		auto sortBy = Global::GetUserSettings().GetEnum<SortBy>(UserSetting::Interface::UserPersonaList::Sorting, SortBy::Default);
 		auto orderBy = Global::GetUserSettings().GetEnum<OrderBy>(UserSetting::Interface::UserPersonaList::Ordering, OrderBy::Default);
-		auto filterBy = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::UserPersonaList::Filtering, DefaultUserPersonaFilterFlags, FilterFlagMapping);
-		return std::make_tuple(sortBy, orderBy, filterBy);
+		return std::make_tuple(sortBy, orderBy, _filter);
 	}
 
 	void UserPersonaList::OnItemEvent(UserPersonaListItem& item, UserPersonaListItemEvent event)

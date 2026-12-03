@@ -77,7 +77,7 @@ namespace fig::gui
 		if (_fSearchTimer > 0.0f)
 		{
 			if ((_fSearchTimer -= fElapsed) <= 0.0f)
-				_pCardList->SetFilter(_search_text);
+				_pCardList->SetSearchQuery(_search_text);
 		}
 
 		if (_bRefreshCardList)
@@ -92,6 +92,8 @@ namespace fig::gui
 		_currentFolderId = {};
 
 		DEBUG_MEASURE_BEGIN("CreateCards");
+		_pCardList->Clear();
+		_pCardList->SetFilter(GetFiltering().first);
 		_pCardList->CreateCards({});
 		DEBUG_MEASURE_END();
 
@@ -115,7 +117,7 @@ namespace fig::gui
 	{
 		if (search_text.size() < 2)
 		{
-			_pCardList->SetFilter("");
+			_pCardList->SetSearchQuery("");
 			_search_text.clear();
 			_fSearchTimer = 0.0f;
 		}
@@ -189,6 +191,7 @@ namespace fig::gui
 
 		_currentFolderId = folderId;
 		_pCardList->Clear();
+		_pCardList->SetFilter(GetFiltering().first);
 		_pCardList->CreateCards(_currentFolderId);
 		_pFolders->SetFolder(_currentFolderId, CardTypeOf<T>::FolderType);
 		return true;

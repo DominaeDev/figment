@@ -153,7 +153,15 @@ namespace fig::gui
 		return maxY;
 	}
 
-	void ChatList::SetFilter(const fig::string& search_string) noexcept
+	void ChatList::SetFilter(ChatFilterFlags filter) noexcept
+	{
+		_filter = filter;
+
+		Reorder();
+		ResetScroll();
+	}
+
+	void ChatList::SetSearchQuery(const fig::string& search_string) noexcept
 	{
 		_filterString = search_string;
 
@@ -217,8 +225,7 @@ namespace fig::gui
 	void ChatList::Reorder()
 	{
 		// Filter
-		auto filterBy = Global::GetUserSettings().GetFlags<ChatFilterFlags>(UserSetting::Interface::ChatList::Filtering, DefaultChatFilterFlags, ChatFilterFlagMapping);
-		Filter(filterBy, _filterString);
+		Filter(_filter, _filterString);
 
 		// Sort
 		auto sortBy = Global::GetUserSettings().GetEnum<SortBy>(UserSetting::Interface::ChatList::Sorting, SortBy::LastUsedAt);

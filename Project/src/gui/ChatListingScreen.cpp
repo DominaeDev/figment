@@ -13,12 +13,10 @@ using namespace fig::io;
 
 namespace fig::gui
 {
-	static ChatFilterFlags GetFiltering()
-	{
-		return Global::GetUserSettings().GetFlags<ChatFilterFlags>(UserSetting::Interface::ChatList::Filtering, DefaultChatFilterFlags, ChatFilterFlagMapping);
-	};
+	constexpr ChatFilterFlags DefaultChatFilterFlags {};
 
-	ChatListingScreen::ChatListingScreen(Frame* pParent) : Screen(pParent)
+	ChatListingScreen::ChatListingScreen(Frame* pParent) : Screen(pParent),
+		_filter { DefaultChatFilterFlags }
 	{
 		auto pTopBar = CreateControl<Panel>();
 		pTopBar->SetHeight(Constants::GUI::SidePanel::HeaderHeight);
@@ -64,7 +62,7 @@ namespace fig::gui
 		if (_fSearchTimer > 0.0f)
 		{
 			if ((_fSearchTimer -= fElapsed) <= 0.0f)
-				_pChatList->SetFilter(_search_text);
+				_pChatList->SetSearchQuery(_search_text);
 		}
 	}
 
@@ -75,24 +73,21 @@ namespace fig::gui
 
 		_filteredCharacterName.clear();
 
-		auto flags = Global::GetUserSettings().GetChatListFilter();
-		bHidden ? flags.Set(ChatFilterFlag::Hidden) : flags.Unset(ChatFilterFlag::Hidden);
-		Global::GetUserSettings().SetChatListFilter(flags);
+		bHidden ? _filter.Set(ChatFilterFlag::Hidden) : _filter.Unset(ChatFilterFlag::Hidden);
 
 		_pChatList->ShowAllChats();
 		RefreshFilterButton();
 	}
 
-	void ChatListingScreen::ShowChatsWith(const fig::uuid& characterId, bool bHidden)
+	void ChatListingScreen::ShowChatsWith(const fig::uuid& characterId, bool bAllowHidden)
 	{
 		if (not Global::IsSignedIn())
 			return;
 
 		_filteredCharacterName = Global::GetUserContent().GetCharacterName(characterId).value_or("Unknown");
 
-		auto flags = Global::GetUserSettings().GetChatListFilter();
-		bHidden ? flags.Set(ChatFilterFlag::Hidden) : flags.Unset(ChatFilterFlag::Hidden);
-		Global::GetUserSettings().SetChatListFilter(flags);
+		if (not bAllowHidden)
+			_filter.Unset(ChatFilterFlag::Hidden);
 
 		_pChatList->ShowChatsWith(characterId);
 		RefreshFilterButton();
@@ -137,23 +132,18 @@ namespace fig::gui
 	void ChatListingScreen::ShowFilteringMenu() noexcept
 	{
 		auto SetFilter = [this](ChatFilterFlags filtering) {
-			Global::GetUserSettings().SetFlags<ChatFilterFlags>(UserSetting::Interface::ChatList::Filtering, filtering, ChatFilterFlagMapping);
-			_pChatList->Reorder();
-			_pChatList->ScrollTo(0, false);
+			_filter = filtering;
+			_pChatList->SetFilter(_filter);
 			RefreshFilterButton();
 		};
 
 		auto ToggleFilter = [this](ChatFilterFlag flag) {
-			auto filtering = GetFiltering();
-			filtering.Flip(flag);
-			Global::GetUserSettings().SetFlags<ChatFilterFlag>(UserSetting::Interface::ChatList::Filtering, filtering, ChatFilterFlagMapping);
-			_pChatList->Reorder();
-			_pChatList->ScrollTo(0, false);
+			_filter.Flip(flag);
+			_pChatList->SetFilter(_filter);
 			RefreshFilterButton();
 		};
 
-		auto filter = GetFiltering();
-		bool bShowHidden = filter.IsSet(ChatFilterFlag::Hidden);
+		bool bShowHidden = _filter.IsSet(ChatFilterFlag::Hidden);
 
 		auto& menu = CreateMenu();
 
@@ -161,12 +151,12 @@ namespace fig::gui
 		{
 			menu.AddCheckItem(std::format("Character: {}", _filteredCharacterName), true)
 				.SetDelegate([=, this] { 
-					ShowAllChats(filter.IsSet(ChatFilterFlag::Hidden));
+					ShowAllChats(_filter.IsSet(ChatFilterFlag::Hidden));
 				});
 			menu.AddSeparator();
 		}
 
-		menu.AddCheckItem("Starred", filter.IsSet(ChatFilterFlag::Starred))
+		menu.AddCheckItem("Starred", _filter.IsSet(ChatFilterFlag::Starred))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				ToggleFilter(ChatFilterFlag::Starred);
@@ -178,7 +168,7 @@ namespace fig::gui
 
 		menu.AddSeparator();
 
-		menu.AddItem("Clear filter")
+		menu.AddItem("Clear filters")
 			.SetDelegate([=, this] {
 				ShowAllChats();
 			});
@@ -189,7 +179,7 @@ namespace fig::gui
 	{
 		if (search_text.size() < 2)
 		{
-			_pChatList->SetFilter("");
+			_pChatList->SetSearchQuery("");
 			_search_text.clear();
 			_fSearchTimer = 0.0f;
 		}
@@ -202,7 +192,7 @@ namespace fig::gui
 
 	void ChatListingScreen::RefreshFilterButton()
 	{
-		if ((GetFiltering() != DefaultChatFilterFlags) or !_filteredCharacterName.empty())
+		if ((_filter != DefaultChatFilterFlags) or !_filteredCharacterName.empty())
 			_pFilteringButton->SetBorderRenderer<TexturedBorderRenderer>(Resource::ROUNDED_BORDER_6PX, 8)->SetColor(Color::BorderSelected);
 		else
 			_pFilteringButton->ClearBorderRenderer();

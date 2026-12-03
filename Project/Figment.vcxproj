@@ -562,6 +562,8 @@
     <ClInclude Include="include\gui\CardList.h" />
     <ClInclude Include="include\gui\CardListScreen.h" />
     <ClInclude Include="include\gui\CardTypes.h" />
+    <ClInclude Include="include\gui\ChatFilterFlags.h" />
+    <ClInclude Include="include\gui\FilterFlags.h" />
     <ClInclude Include="include\gui\VoiceSettingsPopOver.h" />
     <ClInclude Include="include\gui\editor\UserPersonaEditor.h" />
     <ClInclude Include="include\gui\editor\UserPersonaEditorGeneralTab.h" />

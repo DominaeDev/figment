@@ -13,12 +13,10 @@ using namespace fig::io;
 
 namespace fig::gui
 {
-	static FilterFlags GetFiltering()
-	{
-		return Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::UserPersonaList::Filtering, DefaultUserPersonaFilterFlags, FilterFlagMapping);
-	};
+	constexpr FilterFlags DefaultUserPersonaFilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale, FilterFlag::GenderOther, FilterFlag::SourceCreated, FilterFlag::SourceImported  };
 
-	UserPersonaScreen::UserPersonaScreen(Frame* pParent) : Screen(pParent)
+	UserPersonaScreen::UserPersonaScreen(Frame* pParent) : Screen(pParent),
+		_filter { DefaultUserPersonaFilterFlags }
 	{
 		auto pTopBar = CreateControl<Panel>();
 		pTopBar->SetHeight(Constants::GUI::SidePanel::HeaderHeight);
@@ -64,7 +62,7 @@ namespace fig::gui
 		if (_fSearchTimer > 0.0f)
 		{
 			if ((_fSearchTimer -= fElapsed) <= 0.0f)
-				_pUserPersonaList->SetFilter(_search_text);
+				_pUserPersonaList->SetSearchQuery(_search_text);
 		}
 	}
 
@@ -120,26 +118,25 @@ namespace fig::gui
 	void UserPersonaScreen::ShowFilteringMenu() noexcept
 	{
 		auto SetFilter = [this](FilterFlags filtering) {
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::UserPersonaList::Filtering, filtering, FilterFlagMapping);
+			_filter = filtering;
+			_pUserPersonaList->SetFilter(_filter);
 			_pUserPersonaList->Reorder();
 			_pUserPersonaList->ScrollTo(0, false);
 			RefreshFilterButton();
 		};
 
 		auto ToggleFilter = [this](FilterFlag flag) {
-			auto filtering = GetFiltering();
-			filtering.Flip(flag);
-			Global::GetUserSettings().SetFlags<FilterFlag>(UserSetting::Interface::UserPersonaList::Filtering, filtering, FilterFlagMapping);
+			_filter.Flip(flag);
+			_pUserPersonaList->SetFilter(_filter);
 			_pUserPersonaList->Reorder();
 			_pUserPersonaList->ScrollTo(0, false);
 			RefreshFilterButton();
 		};
 
-		auto filter = GetFiltering();
-		bool bShowHidden = filter.IsSet(FilterFlag::Hidden);
+		bool bShowHidden = _filter.IsSet(FilterFlag::Hidden);
 
 		auto& menu = CreateMenu();
-		menu.AddCheckItem("New", filter.IsSet(FilterFlag::New))
+		menu.AddCheckItem("New", _filter.IsSet(FilterFlag::New))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] { 
 				ToggleFilter(FilterFlag::New); 
@@ -152,33 +149,33 @@ namespace fig::gui
 		menu.AddSeparator();
 
 		auto& genders = menu.AddItem("By gender");
-		genders.AddCheckItem("Show male", filter.IsSet(FilterFlag::GenderMale))
+		genders.AddCheckItem("Show male", _filter.IsSet(FilterFlag::GenderMale))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
-					SetFilter((filter & ~FilterFlags { FilterFlag::GenderFemale, FilterFlag::GenderOther}) | FilterFlag::GenderMale);
+					SetFilter((_filter & ~FilterFlags { FilterFlag::GenderFemale, FilterFlag::GenderOther}) | FilterFlag::GenderMale);
 				else
 					ToggleFilter(FilterFlag::GenderMale);
 			});
-		genders.AddCheckItem("Show female", filter.IsSet(FilterFlag::GenderFemale))
+		genders.AddCheckItem("Show female", _filter.IsSet(FilterFlag::GenderFemale))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
-					SetFilter((filter & ~FilterFlags { FilterFlag::GenderMale, FilterFlag::GenderOther }) | FilterFlag::GenderFemale);
+					SetFilter((_filter & ~FilterFlags { FilterFlag::GenderMale, FilterFlag::GenderOther }) | FilterFlag::GenderFemale);
 				else
 					ToggleFilter(FilterFlag::GenderFemale);
 			});
-		genders.AddCheckItem("Show non-binary", filter.IsSet(FilterFlag::GenderOther))
+		genders.AddCheckItem("Show non-binary", _filter.IsSet(FilterFlag::GenderOther))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
-					SetFilter((filter & ~FilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale }) | FilterFlag::GenderOther);
+					SetFilter((_filter & ~FilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale }) | FilterFlag::GenderOther);
 				else
 					ToggleFilter(FilterFlag::GenderOther);
 			});
 		menu.AddSeparator();
 
-		menu.AddItem("Clear filter")
+		menu.AddItem("Clear filters")
 			.SetDelegate([=, this] {
 				SetFilter(DefaultUserPersonaFilterFlags);
 			});
@@ -189,7 +186,7 @@ namespace fig::gui
 	{
 		if (search_text.size() < 2)
 		{
-			_pUserPersonaList->SetFilter("");
+			_pUserPersonaList->SetSearchQuery("");
 			_search_text.clear();
 			_fSearchTimer = 0.0f;
 		}
@@ -202,7 +199,7 @@ namespace fig::gui
 
 	void UserPersonaScreen::RefreshFilterButton()
 	{
-		if (GetFiltering() != DefaultUserPersonaFilterFlags)
+		if (_filter != DefaultUserPersonaFilterFlags)
 			_pFilteringButton->SetBorderRenderer<TexturedBorderRenderer>(Resource::ROUNDED_BORDER_6PX, 8)->SetColor(Color::BorderSelected);
 		else
 			_pFilteringButton->ClearBorderRenderer();

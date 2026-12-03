@@ -10,7 +10,7 @@ namespace fig::gui
 		WorldCardList(ControlPtr pParent, CardSize cardSize = CardSize::Full);
 
 	protected:
-		std::tuple<fig::io::SortBy, fig::io::OrderBy, fig::io::FilterFlags> GetSortOrder() override;
+		std::tuple<fig::io::SortBy, fig::io::OrderBy, FilterFlags> GetSortOrder() override;
 
 		uint32_t OnCardMenu(CardPtr pCard) override;
 	};

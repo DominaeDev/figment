@@ -25,7 +25,7 @@ namespace fig::gui
 		void OnUpdate(float fElapsed) override;
 		virtual void ShowSortingMenu() noexcept = 0;
 		virtual void ShowFilteringMenu() noexcept = 0;
-		virtual std::pair<fig::io::FilterFlags, bool> GetFiltering() const noexcept = 0;
+		virtual std::pair<FilterFlags, bool> GetFiltering() const noexcept = 0;
 
 		void OnSearchFilter(fig::string_view search_text);
 		void OnActivated() override;

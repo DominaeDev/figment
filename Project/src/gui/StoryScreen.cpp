@@ -5,7 +5,10 @@
 
 namespace fig::gui
 {
-	StoryScreen::StoryScreen(Frame* pParent) : CardListScreen(pParent, "Stories")
+	constexpr FilterFlags DefaultScenarioFilterFlags { FilterFlag::SourceCreated, FilterFlag::SourceImported  };
+
+	StoryScreen::StoryScreen(Frame* pParent) : CardListScreen(pParent, "Stories"),
+		_filter { DefaultScenarioFilterFlags }
 	{
 	}
 
@@ -42,19 +45,15 @@ namespace fig::gui
 	void StoryScreen::ShowFilteringMenu() noexcept
 	{
 		auto SetFilter = [this](FilterFlags filtering) {
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::ScenarioList::Filtering, filtering, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter = filtering;
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto ToggleFilter = [this](FilterFlag flag) {
-			auto [filter, _] = GetFiltering();
-			filter.Flip(flag);
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::ScenarioList::Filtering, filter, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter.Flip(flag);
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto [filter, _] = GetFiltering();
@@ -103,20 +102,16 @@ namespace fig::gui
 			});
 
 		menu.AddSeparator();
-		menu.AddItem("Clear filter")
+		menu.AddItem("Clear filters")
 			.SetDelegate([=, this] {
 				SetFilter(DefaultScenarioFilterFlags);
 			});
 		menu.Show(fig::point { _pFilteringButton->GetAbsoluteX(), _pFilteringButton->GetAbsoluteY() + _pFilteringButton->GetHeight() });
 	}
 
-	std::pair<fig::io::FilterFlags, bool> StoryScreen::GetFiltering() const noexcept
+	std::pair<FilterFlags, bool> StoryScreen::GetFiltering() const noexcept
 	{
-		FilterFlags flags = DefaultScenarioFilterFlags;
-		if (Global::IsSignedIn())
-			flags = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::ScenarioList::Filtering, DefaultScenarioFilterFlags, FilterFlagMapping);
-		
-		return std::pair { flags, flags == DefaultScenarioFilterFlags };
+		return std::pair { _filter, _filter == DefaultScenarioFilterFlags };
 	}
 
 	template class CardListScreen<fig::data::Scenario>;

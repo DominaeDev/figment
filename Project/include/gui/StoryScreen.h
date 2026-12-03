@@ -12,7 +12,9 @@ namespace fig::gui
 	protected:
 		void ShowSortingMenu() noexcept override;
 		void ShowFilteringMenu() noexcept override;
-		std::pair<fig::io::FilterFlags, bool> GetFiltering() const noexcept override;
+		std::pair<FilterFlags, bool> GetFiltering() const noexcept override;
+
+		FilterFlags _filter;
 	};
 
 	template <>

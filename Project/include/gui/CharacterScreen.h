@@ -15,13 +15,15 @@ namespace fig::gui
 		void ShowSortingMenu() noexcept override;
 		void ShowFilteringMenu() noexcept override;
 
-		std::pair<fig::io::FilterFlags, bool> GetFiltering() const noexcept override;
+		std::pair<FilterFlags, bool> GetFiltering() const noexcept override;
 
 		std::vector<fig::string> GetTopTags(size_t count);
 
+		FilterFlags _filter;
 		std::unordered_set<fig::string> _filterTags {};
 	};
 
 	template <>
 	constexpr ScreenType ScreenTypeOf<CharacterScreen> = ScreenType::Home;
+
 }

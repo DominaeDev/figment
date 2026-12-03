@@ -17,8 +17,7 @@ namespace fig::gui
 	{
 		auto sortBy = Global::GetUserSettings().GetEnum<SortBy>(UserSetting::Interface::WorldList::Sorting, SortBy::Default);
 		auto orderBy = Global::GetUserSettings().GetEnum<OrderBy>(UserSetting::Interface::WorldList::Ordering, OrderBy::Default);
-		auto filterBy = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::WorldList::Filtering, DefaultWorldFilterFlags, FilterFlagMapping);
-		return std::make_tuple(sortBy, orderBy, filterBy);
+		return std::make_tuple(sortBy, orderBy, _filter);
 	}
 
 	uint32_t WorldCardList::OnCardMenu(CardPtr pCard)

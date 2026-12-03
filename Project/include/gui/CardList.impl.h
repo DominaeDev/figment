@@ -2,6 +2,7 @@
 #include "gui/GridSizer.h"
 #include "gui/Menu.h"
 #include "gui/TextInputDialogBox.h"
+#include "gui/FilterFlags.h"
 #include "io/AssetManager.h"
 #include "io/ContentTypes.h"
 #include "user/UserManager.h"
@@ -64,7 +65,16 @@ namespace fig::gui
 	}
 
 	template <typename T>
-	void CardList<T>::SetFilter(const fig::string& search_string) noexcept
+	void CardList<T>::SetFilter(FilterFlags filter) noexcept
+	{
+		_filter = filter;
+
+		Reorder();
+		ResetScroll();
+	}
+
+	template <typename T>
+	void CardList<T>::SetSearchQuery(const fig::string& search_string) noexcept
 	{
 		_filterString = search_string;
 

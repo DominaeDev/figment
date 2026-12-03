@@ -101,53 +101,6 @@ namespace fig::io
 		Count,
 		Default = Descending,
 	};
-
-	enum class FilterFlag : int32_t
-	{
-		GenderMale		= 1 << 0,
-		GenderFemale	= 1 << 1,
-		GenderOther		= 1 << 2,
-
-		New				= 1 << 4,
-		Starred			= 1 << 5,
-		Chats			= 1 << 6,
-		Voiced			= 1 << 7,
-		Hidden			= 1 << 8,
-		SourceCreated	= 1 << 9,
-		SourceImported	= 1 << 10,
-	};
-	using FilterFlags = EnumFlags<FilterFlag>;
-
-	static auto FilterFlagMapping = std::array<std::pair<FilterFlag, std::string_view>, 10uz> {
-		std::pair { FilterFlag::GenderMale,		"male" },
-		std::pair { FilterFlag::GenderFemale,	"female" },
-		std::pair { FilterFlag::GenderOther,	"nonbinary" },
-		std::pair { FilterFlag::New,			"new" },
-		std::pair { FilterFlag::Starred,		"starred" },
-		std::pair { FilterFlag::Chats,			"chats" },
-		std::pair { FilterFlag::Voiced,			"voice" },
-		std::pair { FilterFlag::Hidden,			"hidden" },
-		std::pair { FilterFlag::SourceCreated,	"created" },
-		std::pair { FilterFlag::SourceImported,	"imported" },
-	};
-
-	constexpr FilterFlags DefaultCharacterFilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale, FilterFlag::GenderOther, FilterFlag::SourceCreated, FilterFlag::SourceImported  };
-	constexpr FilterFlags DefaultScenarioFilterFlags { FilterFlag::SourceCreated, FilterFlag::SourceImported  };
-	constexpr FilterFlags DefaultWorldFilterFlags { FilterFlag::SourceCreated, FilterFlag::SourceImported  };
-	constexpr FilterFlags DefaultUserPersonaFilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale, FilterFlag::GenderOther, FilterFlag::SourceCreated, FilterFlag::SourceImported  };
-	
-	enum class ChatFilterFlag : int32_t
-	{
-		Starred			= 1 << 1,
-		Hidden			= 1 << 2,
-	};
-	using ChatFilterFlags = EnumFlags<ChatFilterFlag>;
-
-	static auto ChatFilterFlagMapping = std::array<std::pair<ChatFilterFlag, std::string_view>, 2> {
-		std::pair { ChatFilterFlag::Starred,	"starred" },
-		std::pair { ChatFilterFlag::Hidden,		"hidden" },
-	};
-	constexpr ChatFilterFlags DefaultChatFilterFlags {};
 	
 	class UserSettings : public SettingsCollection
 	{
@@ -164,9 +117,6 @@ namespace fig::io
 		void Init() noexcept override;
 		FileError Load() noexcept override;
 		FileError Save() const noexcept override;
-
-		void SetChatListFilter(ChatFilterFlags filter);
-		ChatFilterFlags GetChatListFilter() const;
 
 		void SetColorTheme(fig::gui::ColorTheme theme);
 		fig::gui::ColorTheme GetColorTheme() const;

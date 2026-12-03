@@ -6,7 +6,10 @@
 
 namespace fig::gui
 {
-	CharacterScreen::CharacterScreen(Frame* pParent) : CardListScreen(pParent, "Characters")
+	constexpr FilterFlags DefaultCharacterFilterFlags { FilterFlag::GenderMale, FilterFlag::GenderFemale, FilterFlag::GenderOther, FilterFlag::SourceCreated, FilterFlag::SourceImported  };
+
+	CharacterScreen::CharacterScreen(Frame* pParent) : CardListScreen(pParent, "Characters"),
+		_filter { DefaultCharacterFilterFlags }
 	{
 	}
 
@@ -58,19 +61,15 @@ namespace fig::gui
 	void CharacterScreen::ShowFilteringMenu() noexcept
 	{
 		auto SetFilter = [this](FilterFlags filtering) {
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::CharacterList::Filtering, filtering, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter = filtering;
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto ToggleFilter = [this](FilterFlag flag) {
-			auto [filter, _] = GetFiltering();
-			filter.Flip(flag);
-			Global::GetUserSettings().SetFlags<FilterFlags>(UserSetting::Interface::CharacterList::Filtering, filter, FilterFlagMapping);
-			_pCardList->Reorder();
+			_filter.Flip(flag);
+			_pCardList->SetFilter(_filter);
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto ToggleFilterTag = [this](fig::string tag) {
@@ -79,9 +78,7 @@ namespace fig::gui
 			else
 				_filterTags.insert(tag);
 			_pCardList->SetTagFilter(_filterTags | std::ranges::to<fig::string_list>());
-			_pCardList->Reorder();
 			RefreshTopButtons();
-			_pCardList->ScrollTo(0, false);
 		};
 
 		auto [filter, _] = GetFiltering();
@@ -200,7 +197,7 @@ namespace fig::gui
 		}
 
 		menu.AddSeparator();
-		menu.AddItem("Clear filter")
+		menu.AddItem("Clear filters")
 			.SetDelegate([=, this] { 
 				_filterTags.clear();
 				_pCardList->SetTagFilter({});
@@ -209,13 +206,9 @@ namespace fig::gui
 		menu.Show(fig::point { _pFilteringButton->GetAbsoluteX(), _pFilteringButton->GetAbsoluteY() + _pFilteringButton->GetHeight() });
 	}
 	
-	std::pair<fig::io::FilterFlags, bool> CharacterScreen::GetFiltering() const noexcept
+	std::pair<FilterFlags, bool> CharacterScreen::GetFiltering() const noexcept
 	{
-		FilterFlags flags = DefaultCharacterFilterFlags;
-		if (Global::IsSignedIn())
-			flags = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::CharacterList::Filtering, DefaultCharacterFilterFlags, FilterFlagMapping);
-		
-		return std::pair { flags, flags == DefaultCharacterFilterFlags };
+		return std::pair { _filter, _filter == DefaultCharacterFilterFlags };
 	}
 
 	std::vector<fig::string> CharacterScreen::GetTopTags(size_t max_count)

@@ -2,6 +2,7 @@
 
 #include "gui/Screen.h"
 #include "gui/GUICommon.h"
+#include "gui/ChatFilterFlags.h"
 
 namespace fig::gui
 {
@@ -13,7 +14,7 @@ namespace fig::gui
 		ChatListingScreen(Frame* pParent);
 
 		void ShowAllChats(bool bHidden = false);
-		void ShowChatsWith(const fig::uuid& characterId, bool bHidden);
+		void ShowChatsWith(const fig::uuid& characterId, bool bAllowHidden);
 
 	protected:
 		void OnUpdate(float fElapsed) override;
@@ -30,10 +31,10 @@ namespace fig::gui
 		fig::observer_ptr<ButtonWithIcon> _pSortingButton;
 		fig::observer_ptr<ButtonWithIcon> _pFilteringButton;
 
+		ChatFilterFlags _filter;
+		fig::string _filteredCharacterName;
 		fig::string _search_text;
 		float _fSearchTimer {};
-
-		fig::string _filteredCharacterName;
 	};
 
 	template <>

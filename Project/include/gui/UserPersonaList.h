@@ -3,6 +3,7 @@
 #include "gui/ScrollPanel.h"
 #include "gui/UserPersonaListItem.h"
 #include "user/UserSettings.h"
+#include "gui/FilterFlags.h"
 
 namespace fig::gui
 {
@@ -19,7 +20,8 @@ namespace fig::gui
 		void RefreshCards();
 		void Clear();
 
-		void SetFilter(const fig::string& filter) noexcept;
+		void SetFilter(FilterFlags) noexcept;
+		void SetSearchQuery(const fig::string& quary) noexcept;
 		void Reorder();
 
 	protected:
@@ -27,7 +29,7 @@ namespace fig::gui
 		void OnScroll() override;
 
 		fig::coord GetExtent() const override;
-		std::tuple<fig::io::SortBy, fig::io::OrderBy, fig::io::FilterFlags> GetSortOrder();
+		std::tuple<fig::io::SortBy, fig::io::OrderBy, FilterFlags> GetSortOrder();
 		void OnItemEvent(UserPersonaListItem& item, UserPersonaListItemEvent event);
 
 		void DeleteUserPersona(UserPersonaListItem& item);
@@ -37,6 +39,8 @@ namespace fig::gui
 
 		fig::observer_ptr<GridSizer> _pGridSizer;
 		int32_t _last_rows {};
+
+		FilterFlags _filter;
 		fig::string _filterString;
 	};
 }

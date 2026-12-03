@@ -144,12 +144,6 @@
     <Filter Include="Source Files\Frontend\GUI\Screens\Chat\Controls">
       <UniqueIdentifier>{0924a918-e3aa-403d-a36b-456ea5fa7239}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source Files\Frontend\GUI\Screens\Home">
-      <UniqueIdentifier>{d5a481cc-0b10-4773-9886-59a6d7127668}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Source Files\Frontend\GUI\Screens\Home\Controls">
-      <UniqueIdentifier>{ae61212c-9433-4ebf-8df8-2deae22720ee}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source Files\Third-party\fast_gaussian_blur">
       <UniqueIdentifier>{8ff397de-7dd3-44d2-8594-7d6b6a218bf4}</UniqueIdentifier>
     </Filter>
@@ -242,6 +236,12 @@
     </Filter>
     <Filter Include="Source Files\Frontend\GUI\Screens\UserPersonaScreen\Controls">
       <UniqueIdentifier>{3ecd9641-9c88-4bea-a9f5-7c0d452b0db7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Frontend\GUI\Screens\CharacterScreen">
+      <UniqueIdentifier>{d5a481cc-0b10-4773-9886-59a6d7127668}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Frontend\GUI\Screens\CharacterScreen\Controls">
+      <UniqueIdentifier>{ae61212c-9433-4ebf-8df8-2deae22720ee}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -561,19 +561,19 @@
       <Filter>Source Files\Frontend\GUI\Screens\Chat\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\CharacterScreen.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\CardImage.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\CharacterCard.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\CoverCard.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\CharacterCardList.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\ChatList.cpp">
       <Filter>Source Files\Frontend\GUI\Screens\ChatListing\Controls</Filter>
@@ -750,7 +750,7 @@
       <Filter>Source Files\Frontend\GUI\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\gui\PreviewCardImage.cpp">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClCompile>
     <ClCompile Include="src\io\AsyncImageLoad.cpp">
       <Filter>Source Files\Frontend\IO\Assets</Filter>
@@ -1721,19 +1721,19 @@
       <Filter>Source Files\Frontend\GUI\Screens\Chat\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\CharacterScreen.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\CardImage.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\CharacterCard.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\CoverCard.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\CharacterCardList.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\ChatListItem.h">
       <Filter>Source Files\Frontend\GUI\Screens\ChatListing\Controls</Filter>
@@ -1943,7 +1943,7 @@
       <Filter>Source Files\Frontend\GUI\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\gui\PreviewCardImage.h">
-      <Filter>Source Files\Frontend\GUI\Screens\Home\Controls</Filter>
+      <Filter>Source Files\Frontend\GUI\Screens\CharacterScreen\Controls</Filter>
     </ClInclude>
     <ClInclude Include="include\io\AsyncImageLoad.h">
       <Filter>Source Files\Frontend\IO\Assets</Filter>
@@ -2283,6 +2283,12 @@
     </ClInclude>
     <ClInclude Include="include\llm\ChatOrchestrator.h">
       <Filter>Source Files\Backend\LLM</Filter>
+    </ClInclude>
+    <ClInclude Include="include\gui\FilterFlags.h">
+      <Filter>Source Files\Frontend\GUI\Screens</Filter>
+    </ClInclude>
+    <ClInclude Include="include\gui\ChatFilterFlags.h">
+      <Filter>Source Files\Frontend\GUI\Screens\ChatListing</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

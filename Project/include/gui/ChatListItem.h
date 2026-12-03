@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "gui/Panel.h"
+#include "gui/ChatFilterFlags.h"
 #include "util/SearchIndex.h"
 #include "util/Timestamp.h"
 
@@ -38,7 +39,7 @@ namespace fig::gui
 		void SetSearchIndex(const SearchIndex& index) noexcept;
 		void SetDelegate(ChatItemEventDelegate fnDelegate) { _fnDelegate = fnDelegate; }
 
-		bool MatchesFlags(fig::io::ChatFilterFlags filter) const noexcept;
+		bool MatchesFlags(ChatFilterFlags filter) const noexcept;
 		bool MatchesSearch(const SearchQuery& query) const noexcept;
 
 		void SetTitle(const fig::string& title);

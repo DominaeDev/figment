@@ -4,6 +4,7 @@
 #include "io/AsyncIO.h"
 #include "util/SearchIndex.h"
 #include "data/ContentMetaData.h"
+#include "gui/FilterFlags.h"
 
 namespace fig::gui
 {
@@ -34,7 +35,7 @@ namespace fig::gui
 		void SetPendingCoverImage(fig::io::AsyncFuture&& future);
 		bool IsPending() const;
 		
-		bool MatchesFlags(fig::io::FilterFlags filter) const noexcept;
+		bool MatchesFlags(FilterFlags filter) const noexcept;
 		bool MatchesSearch(const SearchQuery& query) const noexcept;
 		bool MatchesTags(std::unordered_set<fig::string> tags) const noexcept;
 

@@ -1,9 +1,9 @@
 ﻿#pragma once
 
 #include "gui/Panel.h"
+#include "gui/FilterFlags.h"
 #include "util/SearchIndex.h"
 #include "data/ContentMetaData.h"
-
 namespace fig::gui
 {
 	enum class UserPersonaListItemEvent
@@ -26,7 +26,7 @@ namespace fig::gui
 		const fig::io::ContentMetaData& GetMetaData() const noexcept { return _metaData; };
 		fig::timestamp GetUpdatedAt() const noexcept { return _updatedAt; }
 
-		bool MatchesFlags(fig::io::FilterFlags filter) const noexcept;
+		bool MatchesFlags(FilterFlags filter) const noexcept;
 		bool MatchesSearch(const SearchQuery& query) const noexcept;
 
 		void RefreshFull();
