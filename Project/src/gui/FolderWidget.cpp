@@ -101,7 +101,9 @@ namespace fig::gui
 		pButton->SetBorderRenderer(nullptr);
 		pButton->SetTheme(ButtonThemes::TopBar);
 		pButton->SetFont(FontFace::Italic, 24);
-		pButton->SetDelegate([folderId] { PushEvent(UserEvent::ChangeAssetFolder, folderId); });
+		pButton->SetDelegate([id = folderId] { 
+			PushEvent(UserEvent::ChangeAssetFolder, id);
+		});
 
 		if (auto pFont = pButton->GetFont())
 		{

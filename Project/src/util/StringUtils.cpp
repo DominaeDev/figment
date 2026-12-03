@@ -167,108 +167,86 @@ namespace fig
 		return (codepoint >= 0x2010 and codepoint <= 0x2027) or (codepoint >= 0x2030 and codepoint <= 0x205E) or (codepoint >= 0x3001 and codepoint <= 0x3003);
 	}
 
-	fig::string lcase(const fig::string& str)
-	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towlower(c); });
-		return to_utf8(s);
-	}
+	char32_t ToUpperCodepoint(char32_t codepoint);
+	char32_t ToLowerCodepoint(char32_t codepoint);
 
-	fig::string ucase(const fig::string& str)
+	template<char32_t (*Mapper)(char32_t)>
+	static fig::string map_case_utf8(fig::string_view text)
 	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towupper(c); });
-		return to_utf8(s);
+		fig::string result;
+		result.reserve(text.size());
+
+		const char* pCursor = text.data();
+		size_t remaining = text.size();
+		while (remaining > 0)
+		{
+			const char* pStart = pCursor;
+			char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+			char32_t mapped = (codepoint == SDL_INVALID_UNICODE_CODEPOINT ? codepoint : Mapper(codepoint));
+			if (mapped == codepoint)
+			{
+				result.append(pStart, pCursor - pStart);
+				continue;
+			}
+
+			char buffer[4];
+			char* pEnd = SDL_UCS4ToUTF8(mapped, buffer);
+			result.append(buffer, pEnd - buffer);
+		}
+		return result;
 	}
 
 	fig::string lcase(string_view str)
 	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towlower(c); });
-		return to_utf8(s);
+		return map_case_utf8<ToLowerCodepoint>(str);
+	}
+	
+	fig::string& lcase_inplace(fig::string& str)
+	{
+		str = map_case_utf8<ToLowerCodepoint>(str);
+		return str;
 	}
 
 	fig::string ucase(string_view str)
 	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towupper(c); });
-		return to_utf8(s);
-	}
-
-	fig::string& lcase_inplace(fig::string& str)
-	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towlower(c); });
-		str = to_utf8(s);
-		return str;
+		return map_case_utf8<ToUpperCodepoint>(str);
 	}
 
 	fig::string& ucase_inplace(fig::string& str)
 	{
-		wstring s = from_utf8(str);
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towupper(c); });
-		str = to_utf8(s);
+		str = map_case_utf8<ToUpperCodepoint>(str);
 		return str;
 	}
 
-	wstring lcase(const wstring& str)
+	int32_t compare(fig::string_view a, fig::string_view b, bool ignoreCase)
 	{
-		wstring s = str;
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towlower(c); });
-		return s;
-	}
+		if (!ignoreCase)
+			return a.compare(b);
 
-	wstring ucase(const wstring& str)
-	{
-		wstring s = str;
-		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return std::towupper(c); });
-		return s;
-	}
-
-	wstring& lcase_inplace(wstring& str)
-	{
-		for (size_t i = 0; i < str.length(); ++i)
-			str[i] = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(str[i])));
-		return str;
-	}
-
-	wstring& ucase_inplace(wstring& str)
-	{
-		for (size_t i = 0; i < str.length(); ++i)
-			str[i] = static_cast<wchar_t>(std::towupper(static_cast<wint_t>(str[i])));
-		return str;
-	}
-
-	int compare(const fig::string& a, const fig::string& b, bool ignore_case)
-	{
-		wstring wa = from_utf8(a);
-		wstring wb = from_utf8(b);
-
-		if (ignore_case)
+		const char* pCursorA = a.data();
+		const char* pCursorB = b.data();
+		size_t remainingA = a.size();
+		size_t remainingB = b.size();
+		while (remainingA > 0 and remainingB > 0)
 		{
-			wa = lcase(wa);
-			wb = lcase(wb);
+			char32_t codepointA = ToLowerCodepoint(SDL_StepUTF8(&pCursorA, &remainingA));
+			char32_t codepointB = ToLowerCodepoint(SDL_StepUTF8(&pCursorB, &remainingB));
+			if (codepointA != codepointB)
+				return codepointA < codepointB ? -1 : 1;
 		}
-		if (wa < wb)
-			return -1;
-		if (wa > wb)
+
+		if (remainingA > 0)
 			return 1;
+		if (remainingB > 0)
+			return -1;
 		return 0;
 	}
 
-	bool equals(const fig::string& a, const fig::string& b, bool ignore_case)
+	bool equals(fig::string_view a, fig::string_view b, bool ignore_case)
 	{
 		if (!ignore_case)
 			return a == b;
 		return compare(a, b, true) == 0;
-	}
-
-	bool equals(const string_view& a, const string_view& b, bool ignore_case)
-	{
-		if (a.size() != b.size())
-			return false;
-
-		return std::ranges::equal(a, b, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
 	}
 
 	bool begins_with(const fig::string& str, const fig::string& prefix, bool ignore_case)

@@ -247,8 +247,11 @@ namespace fig::gui
 		AppColors::SetTheme(theme, false);
 		PushEvent(UserEvent::ColorThemeChanged);
 
-		if (Global::GetUserSettings().GetBool(UserSetting::Settings::LoadModelOnStartup))
-			InitializeModel();
+		if constexpr (not Debugging)
+		{
+			if (Global::GetUserSettings().GetBool(UserSetting::Settings::LoadModelOnStartup))
+				InitializeModel();
+		}
 	}
 
 	void MainFrame::OnSigningOut() noexcept

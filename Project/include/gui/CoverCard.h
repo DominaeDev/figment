@@ -36,6 +36,7 @@ namespace fig::gui
 		
 		bool MatchesFlags(fig::io::FilterFlags filter) const noexcept;
 		bool MatchesSearch(const SearchQuery& query) const noexcept;
+		bool MatchesTags(std::unordered_set<fig::string> tags) const noexcept;
 
 		const fig::uuid& GetAssetId() const { return _assetId; }
 		inline const fig::io::ContentMetaData& GetMetaData() const noexcept { return _metaData; };
@@ -49,6 +50,7 @@ namespace fig::gui
 		fig::io::AssetUserSettings& GetUserSettings() noexcept { return _userSettings; }
 
 		fig::string_view GetName() const noexcept { return _name; }
+		fig::string_list GetMetaTags() const noexcept { return _metaData.tags; }
 
 	protected:
 		void OnUpdate(float fElapsed) override;
@@ -135,7 +137,7 @@ namespace fig::gui
 		fig::observer_ptr<Image> _pErrorIcon;
 
 		std::unique_ptr<SearchIndex> _searchIndex;
-		std::set<fig::string> _tags {};
+		std::unordered_set<fig::string> _tags {};
 		bool _bEnableTags = true;
 
 		struct PendingTag

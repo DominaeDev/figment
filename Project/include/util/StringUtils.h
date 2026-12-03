@@ -26,16 +26,10 @@ namespace fig
 	inline void trim_inplace(fig::wstring& s) { ltrim_inplace(s); rtrim_inplace(s); }
 	[[nodiscard]] fig::wstring trim(fig::wstring&& s);
 
-	[[nodiscard]] fig::string lcase(const fig::string& s);
-	[[nodiscard]] fig::string ucase(const fig::string& s);
 	[[nodiscard]] fig::string lcase(fig::string_view s);
 	[[nodiscard]] fig::string ucase(fig::string_view s);
 	fig::string& lcase_inplace(fig::string& s);
 	fig::string& ucase_inplace(fig::string& s);
-	[[nodiscard]] fig::wstring lcase(const fig::wstring& s);
-	[[nodiscard]] fig::wstring ucase(const fig::wstring& s);
-	fig::wstring& lcase_inplace(fig::wstring& s);
-	fig::wstring& ucase_inplace(fig::wstring& s);
 
 	fig::string unindent(const fig::string& s);
 	void unindent_inplace(fig::string& s);
@@ -46,9 +40,8 @@ namespace fig
 	fig::string unescape(const fig::string& s) noexcept;
 	void unescape_inplace(fig::string& s) noexcept;
 
-	[[nodiscard]] int compare(const fig::string& a, const fig::string& b, bool ignore_case = false);
-	[[nodiscard]] bool equals(const fig::string& a, const fig::string& b, bool ignore_case = false);
-	[[nodiscard]] bool equals(const string_view& a, const string_view& b, bool ignore_case = false);
+	[[nodiscard]] int compare(fig::string_view a, fig::string_view b, bool ignore_case = false);
+	[[nodiscard]] bool equals(fig::string_view a, fig::string_view b, bool ignore_case = false);
 
 	fig::string replace(const fig::string& str, const fig::string& find, const fig::string& replace);
 	fig::string replace_all(const fig::string& str, const fig::string& find, const fig::string& replace);

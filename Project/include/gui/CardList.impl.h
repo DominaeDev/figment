@@ -73,6 +73,17 @@ namespace fig::gui
 	}
 
 	template <typename T>
+	void CardList<T>::SetTagFilter(const std::vector<fig::string>& tags) noexcept
+	{
+		_filterTags = tags
+			| std::views::transform([](auto&& t) { return lcase(t); })
+			| std::ranges::to<std::unordered_set>();
+
+		Reorder();
+		ResetScroll();
+	}
+
+	template <typename T>
 	void CardList<T>::SetCardSize(CardSize cardSize)
 	{
 		if (cardSize == _cardSize)
@@ -177,12 +188,12 @@ namespace fig::gui
 
 	template <typename T, typename TCard = CardTypeOf<T>::Type, typename CardPtr = fig::observer_ptr<TCard>>
 	requires std::derived_from<TCard, CoverCard>
-	static void Filter(std::vector<CardPtr>& cards, FilterFlags filterBy, const fig::string& search_string)
+	static void Filter(std::vector<CardPtr>& cards, FilterFlags filterBy, const fig::string& search_string, const std::unordered_set<fig::string>& filterTags)
 	{
 		SearchQuery query { search_string };
 
 		auto fnFilter = [&](auto&& card) {
-			return card->MatchesFlags(filterBy) and card->MatchesSearch(query);
+			return card->MatchesFlags(filterBy) and card->MatchesSearch(query) and (filterTags.empty() or card->MatchesTags(filterTags));
 		};
 
 		for (auto& card : cards)
@@ -195,7 +206,7 @@ namespace fig::gui
 		auto [sortBy, orderBy, filterBy] = GetSortOrder();
 
 		// Filter
-		Filter<T>(_cards, filterBy, _filterString);
+		Filter<T>(_cards, filterBy, _filterString, _filterTags);
 
 		// Sort
 		Sort<T>(_cards, sortBy, orderBy);

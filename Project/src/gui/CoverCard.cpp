@@ -558,6 +558,16 @@ namespace fig::gui
 		return query.empty() or _searchIndex->Match(query);
 	}
 
+	bool CoverCard::MatchesTags(std::unordered_set<fig::string> tags) const noexcept
+	{
+		for (auto& tag : tags)
+		{
+			if (auto itFind = std::ranges::find(_metaData.tags, tag, [](auto&& t) { return lcase(t); }); itFind == std::ranges::end(_metaData.tags))
+				return false;
+		}
+		return true;
+	}
+
 	void CoverCard::SetCardSize(CardSize cardSize)
 	{
 		_cardSize = cardSize;

@@ -199,11 +199,8 @@ namespace fig::gui
 	{
 		if (IsUserEvent(event, UserEvent::ChangeAssetFolder))
 		{
-			if (auto folderId = GetEventUUID(event); non_empty(folderId))
-			{
-				ChangeFolder(folderId);
-				return EventResult::Handled;
-			}
+			ChangeFolder(GetEventUUID(event));
+			return EventResult::Handled;
 		}
 		return Screen::OnEvent(event);
 	}

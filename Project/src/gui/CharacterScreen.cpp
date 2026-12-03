@@ -2,6 +2,7 @@
 #include "gui/CharacterCardList.h"
 #include "gui/CharacterScreen.h"
 #include "gui/CardListScreen.impl.h"
+#include "gui/CharacterCard.h"
 
 namespace fig::gui
 {
@@ -72,6 +73,17 @@ namespace fig::gui
 			_pCardList->ScrollTo(0, false);
 		};
 
+		auto ToggleFilterTag = [this](fig::string tag) {
+			if (_filterTags.contains(tag))
+				_filterTags.erase(tag);
+			else
+				_filterTags.insert(tag);
+			_pCardList->SetTagFilter(_filterTags | std::ranges::to<fig::string_list>());
+			_pCardList->Reorder();
+			RefreshTopButtons();
+			_pCardList->ScrollTo(0, false);
+		};
+
 		auto [filter, _] = GetFiltering();
 		bool bShowHidden = filter.IsSet(FilterFlag::Hidden);
 
@@ -115,8 +127,8 @@ namespace fig::gui
 
 		menu.AddSeparator();
 
-		auto& genders = menu.AddItem("By gender");
-		genders.AddCheckItem("Show male", filter.IsSet(FilterFlag::GenderMale))
+		auto& byGenderMenu = menu.AddItem("By gender");
+		byGenderMenu.AddCheckItem("Show male", filter.IsSet(FilterFlag::GenderMale))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
@@ -124,7 +136,7 @@ namespace fig::gui
 				else
 					ToggleFilter(FilterFlag::GenderMale);
 			});
-		genders.AddCheckItem("Show female", filter.IsSet(FilterFlag::GenderFemale))
+		byGenderMenu.AddCheckItem("Show female", filter.IsSet(FilterFlag::GenderFemale))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
@@ -132,7 +144,7 @@ namespace fig::gui
 				else
 					ToggleFilter(FilterFlag::GenderFemale);
 			});
-		genders.AddCheckItem("Show non-binary", filter.IsSet(FilterFlag::GenderOther))
+		byGenderMenu.AddCheckItem("Show non-binary", filter.IsSet(FilterFlag::GenderOther))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
@@ -141,8 +153,8 @@ namespace fig::gui
 					ToggleFilter(FilterFlag::GenderOther);
 			});
 
-		auto& sources = menu.AddItem("By source");
-		sources.AddCheckItem("Show created", filter.IsSet(FilterFlag::SourceCreated))
+		auto& bySourceMenu = menu.AddItem("By source");
+		bySourceMenu.AddCheckItem("Show created", filter.IsSet(FilterFlag::SourceCreated))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
@@ -150,7 +162,7 @@ namespace fig::gui
 				else
 					ToggleFilter(FilterFlag::SourceCreated); 
 			});
-		sources.AddCheckItem("Show imported", filter.IsSet(FilterFlag::SourceImported))
+		bySourceMenu.AddCheckItem("Show imported", filter.IsSet(FilterFlag::SourceImported))
 			.SetEnabled(!bShowHidden)
 			.SetDelegate([=, this] {
 				if (IsShiftDown())
@@ -158,10 +170,40 @@ namespace fig::gui
 				else
 					ToggleFilter(FilterFlag::SourceImported);
 			});
+		
+		auto& byTagMenu = menu.AddItem("By tag");
+		byTagMenu.AddCheckItem("All tags", _filterTags.empty())
+			.SetDelegate([this] {
+				_filterTags.clear();
+				_pCardList->SetTagFilter({});
+				_pCardList->Reorder();
+				RefreshTopButtons();
+				_pCardList->ScrollTo(0, false);
+			});
+		
+		constexpr int32_t MenuMargin = 4;		//! @todo
+		constexpr int32_t MenuItemHeight = 30;
+		auto maxTags = (GetHeight() - MenuMargin * 2) / MenuItemHeight;
+		auto tags = GetTopTags(maxTags);
+		if (non_empty(tags))
+		{
+			byTagMenu.AddSeparator();
+			for (auto& tag : tags)
+			{
+				byTagMenu.AddCheckItem(tag, _filterTags.contains(lcase(tag)))
+					.SetDelegate([=, this] {
+						if (IsShiftDown())
+							_filterTags.clear();
+						ToggleFilterTag(lcase(tag));
+					});
+			}
+		}
 
 		menu.AddSeparator();
 		menu.AddItem("Clear filter")
 			.SetDelegate([=, this] { 
+				_filterTags.clear();
+				_pCardList->SetTagFilter({});
 				SetFilter(DefaultCharacterFilterFlags);
 			});
 		menu.Show(fig::point { _pFilteringButton->GetAbsoluteX(), _pFilteringButton->GetAbsoluteY() + _pFilteringButton->GetHeight() });
@@ -174,6 +216,42 @@ namespace fig::gui
 			flags = Global::GetUserSettings().GetFlags<FilterFlags>(UserSetting::Interface::CharacterList::Filtering, DefaultCharacterFilterFlags, FilterFlagMapping);
 		
 		return std::pair { flags, flags == DefaultCharacterFilterFlags };
+	}
+
+	std::vector<fig::string> CharacterScreen::GetTopTags(size_t max_count)
+	{
+		std::unordered_map<fig::string, int32_t> tagCounts;
+
+		for (const auto& pCard : _pCardList->GetCards())
+		{
+			for (const auto& tag : pCard->GetMetaTags())
+				tagCounts[tag]++;
+		}
+
+		std::vector<std::pair<fig::string, int32_t>> tags(tagCounts.begin(), tagCounts.end());
+
+		// Sort by count
+		std::sort(tags.begin(), tags.end(), [](const auto& left, const auto& right) {
+			return left.second > right.second;
+		});
+
+		if (tags.size() > max_count)
+			tags.resize(max_count);
+
+		// Remove duplicates
+		std::unordered_set<fig::string> seenKeys;
+		std::erase_if(tags, [&seenKeys](const auto& tag) {
+			return !seenKeys.insert(lcase(tag.first)).second;
+		});
+
+		// Sort by name
+		std::sort(tags.begin(), tags.end(), [](const auto& left, const auto& right) {
+			return left.first < right.first;
+		});
+
+		return tags
+			| std::views::transform([](auto&& t) { return t.first; })
+			| std::ranges::to<std::vector>();
 	}
 
 	template class CardListScreen<fig::data::Character>;

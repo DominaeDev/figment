@@ -26,6 +26,7 @@ namespace fig::gui
 		void Clear();
 
 		void SetFilter(const fig::string& filter) noexcept;
+		void SetTagFilter(const std::vector<fig::string>& tags) noexcept;
 		void Reorder();
 
 		void SetCardSize(CardSize cardSize);
@@ -33,7 +34,7 @@ namespace fig::gui
 		inline bool IsTagsEnabled() const noexcept { return _bEnableTags; }
 
 		const fig::uuid& GetCurrentFolderId() const noexcept { return _currentFolderId; }
-
+		const std::vector<CardPtr>& GetCards() const noexcept { return _cards; }
 	protected:
 		virtual std::tuple<fig::io::SortBy, fig::io::OrderBy, fig::io::FilterFlags> GetSortOrder() = 0;
 
@@ -57,6 +58,7 @@ namespace fig::gui
 		int32_t _last_rows {};
 		CardSize _cardSize;
 		fig::string _filterString;
+		std::unordered_set<fig::string> _filterTags;
 		bool _bEnableTags { false };
 
 	};
