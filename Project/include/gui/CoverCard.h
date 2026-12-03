@@ -65,7 +65,8 @@ namespace fig::gui
 		void SetChatCount(size_t count);
 		void ShowNew(bool bShow);
 		void ShowDefault(bool bShow);
-
+		void ShowVoice(bool bShow);
+		
 		enum class AddTagResult { Ok, Reject, Stop };
 		void ClearTags();
 		AddTagResult AddTag(const fig::string& tag, fig::color_ref color = {});
@@ -125,6 +126,8 @@ namespace fig::gui
 		fig::observer_ptr<Image> _pSmallBorder;
 		fig::observer_ptr<StaticText> _pSmallLabel;
 		fig::observer_ptr<Image> _pSmallStar;
+		
+		fig::observer_ptr<Control> _pVoiceBG;
 
 		fig::point _tagPosition {};
 		int32_t _tagRows { 1 };

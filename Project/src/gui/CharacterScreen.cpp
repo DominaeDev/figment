@@ -220,29 +220,33 @@ namespace fig::gui
 
 	std::vector<fig::string> CharacterScreen::GetTopTags(size_t max_count)
 	{
-		std::unordered_map<fig::string, int32_t> tagCounts;
+		struct TagEntry
+		{
+			fig::string name;
+			int32_t count;
+		};
+		std::unordered_map<fig::string, TagEntry> tagCounts;
 
 		for (const auto& pCard : _pCardList->GetCards())
 		{
 			for (const auto& tag : pCard->GetMetaTags())
-				tagCounts[tag]++;
+			{
+				auto key = lcase(tag);
+				auto& entry = tagCounts[key];
+				if (entry.count++ == 0)
+					entry.name = tag;
+			}
 		}
 
-		std::vector<std::pair<fig::string, int32_t>> tags(tagCounts.begin(), tagCounts.end());
+		std::vector<std::pair<fig::string, TagEntry>> tags(tagCounts.begin(), tagCounts.end());
 
 		// Sort by count
 		std::sort(tags.begin(), tags.end(), [](const auto& left, const auto& right) {
-			return left.second > right.second;
+			return left.second.count > right.second.count;
 		});
 
 		if (tags.size() > max_count)
 			tags.resize(max_count);
-
-		// Remove duplicates
-		std::unordered_set<fig::string> seenKeys;
-		std::erase_if(tags, [&seenKeys](const auto& tag) {
-			return !seenKeys.insert(lcase(tag.first)).second;
-		});
 
 		// Sort by name
 		std::sort(tags.begin(), tags.end(), [](const auto& left, const auto& right) {
@@ -250,7 +254,7 @@ namespace fig::gui
 		});
 
 		return tags
-			| std::views::transform([](auto&& t) { return t.first; })
+			| std::views::transform([](auto&& t) { return std::move(t.second.name); })
 			| std::ranges::to<std::vector>();
 	}
 

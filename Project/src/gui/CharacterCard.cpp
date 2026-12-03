@@ -5,6 +5,7 @@
 #include "user/UserManager.h"
 #include "gui/Events.h"
 #include "gui/Menu.h"
+#include "gui/Image.h"
 
 using namespace fig::data;
 using namespace fig::io;
@@ -15,34 +16,6 @@ namespace fig::gui
 	{
 		SetDefaultImage(AppResources::GetTexture(Resource::CARD_COVER_CHARACTER));
 		RefreshFull();
-	}
-
-	void CharacterCard::RefreshMeta()
-	{
-		auto& userContent = Global::GetUserContent();
-
-		// Meta data
-		if (auto try_meta = userContent.GetMetaData(_assetId))
-		{
-			auto& meta = *try_meta;
-			SetMetaData(meta);
-		}
-		else // Error
-		{
-			auto now = fig::now();
-			SetMetaData(ContentMetaData {
-				.name = _name,
-				.createdAt = now,
-				.updatedAt = now,
-				.lastUsedAt = now,
-			});
-		}
-
-		// Chat count
-		SetChatCount(userContent.GetChatCount(_assetId));
-
-		// User settings
-		SetUserSettings(Global::GetUserContent().GetUserSettings(_assetId));
 	}
 
 	void CharacterCard::RefreshFull()
@@ -82,5 +55,34 @@ namespace fig::gui
 
 		RefreshMeta();
 	}
+	
+	void CharacterCard::RefreshMeta()
+	{
+		auto& userContent = Global::GetUserContent();
 
+		// Meta data
+		if (auto try_meta = userContent.GetMetaData(_assetId))
+		{
+			auto& meta = *try_meta;
+			SetMetaData(meta);
+			ShowVoice(meta.hasVoice);
+		}
+		else // Error
+		{
+			auto now = fig::now();
+			SetMetaData(ContentMetaData {
+				.name = _name,
+				.createdAt = now,
+				.updatedAt = now,
+				.lastUsedAt = now,
+			});
+			ShowVoice(false);
+		}
+
+		// Chat count
+		SetChatCount(userContent.GetChatCount(_assetId));
+
+		// User settings
+		SetUserSettings(Global::GetUserContent().GetUserSettings(_assetId));
+	}
 }

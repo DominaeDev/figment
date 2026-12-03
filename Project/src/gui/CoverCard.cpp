@@ -299,6 +299,33 @@ namespace fig::gui
 		_pDefaultIndicator->SetVisible(!_bHidden);
 	}
 
+	void CoverCard::ShowVoice(bool bShow)
+	{
+		if (_pDefaultIndicator)
+		{
+			_pDefaultIndicator->SetVisible(bShow and !_bHidden);
+			return;
+		}
+		else if (!bShow)
+			return;
+
+		if (!_pVoiceBG)
+		{
+			_pVoiceBG = CreateControl<Image>(AppResources::GetTexture(Resource::CARD_VOICE_BG));
+			_pVoiceBG->SetForegroundColor(fig::color_ref(Color::Black).WithAlpha(0xA0));
+
+			auto pVoiceIcon = _pVoiceBG->CreateControl<Image>(AppResources::GetTexture(Resource::CARD_ICON_VOICE));
+			pVoiceIcon->SetPosition(2, 2);
+			pVoiceIcon->SetForegroundColor(Color::White);
+			pVoiceIcon->SetBackgroundColor(Color::Transparent);
+		}
+
+		if (_cardSize == CardSize::Half)
+			_pVoiceBG->SetPosition(6, 6 + 32);
+		else
+			_pVoiceBG->SetPosition(Large::Tags::Margin, Large::Tags::Margin + 32);
+	}
+
 	CoverCard::AddTagResult CoverCard::AddTag(const fig::string& tag, fig::color_ref color)
 	{
 		if (!_bInitialized or !_bEnableTags)
@@ -586,31 +613,102 @@ namespace fig::gui
 		switch (cardSize)
 		{
 		default:
-			_pLargeRoot->SetVisible(true);
-			_pSmallRoot->SetVisible(false);
-			if (_pCounterBG)
-				_pCounterBG->SetPosition(Large::Tags::Margin, Large::Tags::Margin);
-			if (_pNewIndicator)
-				_pNewIndicator->SetPosition(Large::Tags::Margin + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), Large::Tags::Margin);
-			if (_pDefaultIndicator)
-				_pDefaultIndicator->SetPosition(Large::Tags::Margin, Large::Tags::Margin);
 			_fZoomExpand = toF(Constants::GUI::Cards::Full::ZoomPixels);
 			break;
-
 		case CardSize::Half:
-			_pLargeRoot->SetVisible(false);
-			_pSmallRoot->SetVisible(true);
-			if (_pCounterBG)
-				_pCounterBG->SetPosition(6, 6);
-			if (_pNewIndicator)
-				_pNewIndicator->SetPosition(6 + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), 6);
-			if (_pDefaultIndicator)
-				_pDefaultIndicator->SetPosition(6, 6);
 			_fZoomExpand = toF(Constants::GUI::Cards::Half::ZoomPixels);
 			break;
 		}
 
 		RefreshState();
+	}
+
+	void CoverCard::RefreshState()
+	{
+		auto bHidden = _bHidden or !_bImageLoaded;
+
+		if (bHidden)
+		{
+			CardImage::SetTexture(nullptr);
+
+			if (_pHiddenBG)
+				_pHiddenBG->SetVisible(true);
+			if (_pLargeRoot)
+				_pLargeRoot->SetVisible(false);
+			if (_pSmallRoot)
+				_pSmallRoot->SetVisible(false);
+			if (_pCounterBG)
+				_pCounterBG->SetVisible(false);
+			if (_pNewIndicator)
+				_pNewIndicator->SetVisible(false);
+			if (_pDefaultIndicator)
+				_pDefaultIndicator->SetVisible(false);
+			if (_pVoiceBG)
+				_pVoiceBG->SetVisible(false);
+		}
+		else
+		{
+			if (_pHiddenBG)
+				_pHiddenBG->SetVisible(false);
+			if (_pLargeRoot)
+				_pLargeRoot->SetVisible(_cardSize == CardSize::Full);
+			if (_pSmallRoot)
+				_pSmallRoot->SetVisible(_cardSize == CardSize::Half);
+
+			if (_pLargeBorder)
+				_pLargeBorder->SetVisible(_pLargeBorder->HasTexture());
+			if (_pLargeFooterFade)
+				_pLargeFooterFade->SetVisible(non_empty(_largeImageTexture));
+			if (_pLargeStar)
+				_pLargeStar->SetVisible(_userSettings.HasFlag(AssetUserSettings::Flag::Favorite));
+			if (_pSmallBorder)
+				_pSmallBorder->SetVisible(_pSmallBorder->HasTexture());
+			if (_pSmallFooterFade)
+				_pSmallFooterFade->SetVisible(non_empty(_smallImageTexture));
+			if (_pSmallStar)
+				_pSmallStar->SetVisible(_userSettings.HasFlag(AssetUserSettings::Flag::Favorite));
+
+			if (_pCounterBG)
+			{
+				_pCounterBG->SetVisible(true);
+				if (_cardSize == CardSize::Full)
+					_pCounterBG->SetPosition(Large::Tags::Margin, Large::Tags::Margin);
+				else
+					_pCounterBG->SetPosition(6, 6);
+			}
+
+			if (_pNewIndicator)
+			{
+				_pNewIndicator->SetVisible(_metaData.IsNew());
+
+				if (_cardSize == CardSize::Full)
+					_pNewIndicator->SetPosition(Large::Tags::Margin + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), Large::Tags::Margin);
+				else
+					_pNewIndicator->SetPosition(6 + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), 6);
+			}
+
+			if (_pDefaultIndicator)
+			{
+				_pDefaultIndicator->SetVisible(_userSettings.flags.IsSet(AssetUserSettings::Flag::Default));
+
+				if (_cardSize == CardSize::Full)
+					_pDefaultIndicator->SetPosition(Large::Tags::Margin, Large::Tags::Margin);
+				else
+					_pDefaultIndicator->SetPosition(6, 6);
+			}
+
+			if (_pVoiceBG)
+			{
+				_pVoiceBG->SetVisible(_metaData.hasVoice);
+
+				if (_cardSize == CardSize::Full)
+					_pVoiceBG->SetPosition(Large::Tags::Margin, Large::Tags::Margin + 32);
+				else
+					_pVoiceBG->SetPosition(6, 6 + 32);
+			}
+
+			RefreshImage();
+		}
 	}
 
 	void CoverCard::OnSize()
@@ -705,64 +803,6 @@ namespace fig::gui
 	{
 		_bHidden = bHidden;
 		RefreshState();
-	}
-
-	void CoverCard::RefreshState()
-	{
-		if (_cardSize == CardSize::Half)
-			SetSize(Small::Width, Small::Height);
-		else
-			SetSize(Large::Width, Large::Height);
-
-		auto bHidden = _bHidden or !_bImageLoaded;
-
-		// Hidden?
-		if (_pHiddenBG)
-			_pHiddenBG->SetVisible(bHidden);
-		if (_pLargeRoot)
-			_pLargeRoot->SetVisible(_cardSize == CardSize::Full and !bHidden);
-		if (_pLargeBorder)
-			_pLargeBorder->SetVisible(_pLargeBorder->HasTexture() and !bHidden);
-		if (_pLargeFooterFade)
-			_pLargeFooterFade->SetVisible(!_largeImageTexture.empty());
-		if (_pLargeStar)
-			_pLargeStar->SetVisible(_userSettings.HasFlag(AssetUserSettings::Flag::Favorite) and !bHidden);
-
-		if (_pSmallRoot)
-			_pSmallRoot->SetVisible(_cardSize == CardSize::Half and !bHidden);
-		if (_pSmallBorder)
-			_pSmallBorder->SetVisible(_pSmallBorder->HasTexture() and !bHidden);
-		if (_pSmallFooterFade)
-			_pSmallFooterFade->SetVisible(!_smallImageTexture.empty());
-		if (_pSmallStar)
-			_pSmallStar->SetVisible(_userSettings.HasFlag(AssetUserSettings::Flag::Favorite) and !bHidden);
-
-		if (_pCounterBG)
-			_pCounterBG->SetVisible(!bHidden);
-		if (_pNewIndicator)
-		{
-			_pNewIndicator->SetVisible(_metaData.IsNew() and !bHidden);
-
-			if (_cardSize == CardSize::Full)
-				_pNewIndicator->SetPosition(Large::Tags::Margin + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), Large::Tags::Margin);
-			else
-				_pNewIndicator->SetPosition(6 + (_pCounterBG ? _pCounterBG->GetWidth() + 4 : 0), 6);
-		}
-		if (_pDefaultIndicator)
-		{
-			_pDefaultIndicator->SetVisible(_userSettings.flags.IsSet(AssetUserSettings::Flag::Default) and !bHidden);
-
-			if (_cardSize == CardSize::Full)
-				_pDefaultIndicator->SetPosition(Large::Tags::Margin, Large::Tags::Margin);
-			else
-				_pDefaultIndicator->SetPosition(6, 6);
-		}
-
-		// Refresh image
-		if (!bHidden)
-			RefreshImage();
-		else
-			CardImage::SetTexture(nullptr);
 	}
 
 	void CoverCard::ResetHoverZoom()

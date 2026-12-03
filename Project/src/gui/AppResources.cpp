@@ -45,11 +45,13 @@ namespace fig
 		LoadTexture(pRenderer, Resource::CARD_FILL, "./resources/gui/card/card_fill.png");
 		LoadTexture(pRenderer, Resource::CARD_BORDER, "./resources/gui/card/card_border.png");
 		LoadTexture(pRenderer, Resource::CARD_TAG_BG, "./resources/gui/card/card_tag_bg.png");
+		LoadTexture(pRenderer, Resource::CARD_VOICE_BG, "./resources/gui/card/card_voice_bg.png");
 		LoadTexture(pRenderer, Resource::CARD_ICON_CHAT_COUNTER, "./resources/gui/card/icon_small_chat.png");
 		LoadTexture(pRenderer, Resource::CARD_BOTTOM_FADE, "./resources/gui/card/card_bottom_fade.png");
 		LoadTexture(pRenderer, Resource::CARD_BOTTOM_FADE_SMALL, "./resources/gui/card/card_bottom_fade_small.png");
 		LoadTexture(pRenderer, Resource::CARD_ICON_STAR, "./resources/gui/card/icon_star_large.png");
 		LoadTexture(pRenderer, Resource::CARD_ICON_STAR_SMALL, "./resources/gui/card/icon_star_small.png");
+		LoadTexture(pRenderer, Resource::CARD_ICON_VOICE, "./resources/gui/card/icon_card_voice.png");
 		LoadTexture(pRenderer, Resource::CARD_BACKGROUND_DEFAULT, "./resources/gui/card/card_bg_default.png");
 		LoadTexture(pRenderer, Resource::CARD_BORDER_STYLE_01, "./resources/gui/card/borders/border_01.png");
 		LoadTexture(pRenderer, Resource::CARD_BORDER_STYLE_02, "./resources/gui/card/borders/border_02.png");
