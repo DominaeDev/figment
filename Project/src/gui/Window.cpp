@@ -3,15 +3,18 @@
 #include "gui/Frame.h"
 #include "gui/AppResources.h"
 #include "gui/Icons.h"
+#include "app/AppSettings.h"
+
+using namespace fig::io;
 
 namespace fig::gui
 {
-	Window::Window(fig::string_view title, int32_t width, int32_t height)
+	Window::Window(fig::string_view title, int32_t width, int32_t height, bool maximized)
 	{
 		_width = std::max(width, Constants::GUI::WindowMinWidth);
 		_height = std::max(height, Constants::GUI::WindowMinHeight);
 
-		_window = fig::sdl::Window(toCStr(title), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+		_window = fig::sdl::Window(toCStr(title), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (maximized ? SDL_WINDOW_MAXIMIZED : 0ull ));
 		if (!_window)
 		{
 			SDL_Log("Couldn't create window: %s", SDL_GetError());
@@ -49,7 +52,7 @@ namespace fig::gui
 		AppResources::Release();
 	}
 
-	SDL_WindowID Window::GetWindowID() const
+	fig::hwnd Window::GetWindowID() const
 	{
 		return SDL_GetWindowID(_window.get());
 	}

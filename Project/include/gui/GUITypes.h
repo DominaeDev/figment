@@ -53,6 +53,7 @@ namespace fig
 	using texture_ptr = fig::observer_ptr<SDL_Texture>;
 	using text_engine_ptr = fig::observer_ptr<TTF_TextEngine>;
 	using font_ptr = fig::observer_ptr<TTF_Font>;
+	using hwnd = SDL_WindowID;
 
 	using coord = int32_t;
 	using corners = std::array<coord, 4>;

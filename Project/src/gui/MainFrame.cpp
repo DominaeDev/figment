@@ -289,6 +289,17 @@ namespace fig::gui
 
 	EventResult MainFrame::OnEvent(fig::event& event)
 	{
+		if (event.type == SDL_EVENT_WINDOW_MAXIMIZED and event.window.windowID == GetWindowID())
+		{
+			Global::GetSettings().SetBool(AppSetting::Interface::WindowMaximized, true);
+			return EventResult::Handled;
+		}
+		else if (event.type == SDL_EVENT_WINDOW_RESTORED and event.window.windowID == GetWindowID())
+		{
+			Global::GetSettings().SetBool(AppSetting::Interface::WindowMaximized, false);
+			return EventResult::Handled;
+		}
+		
 		if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
 		{
 			SDL_KeyboardEvent& keyEvent = event.key;

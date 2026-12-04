@@ -95,6 +95,7 @@ namespace fig::gui
 		fig::renderer_ptr GetSDLRenderer() const;
 		fig::text_engine_ptr GetSDLTextEngine();
 		fig::observer_ptr<Frame> GetOwnerFrame();
+		fig::hwnd GetWindowID() const;
 		fig::point GetMousePos() const noexcept;
 		
 		Menu& CreateMenu() noexcept;
@@ -136,6 +137,7 @@ namespace fig::gui
 			fig::renderer_ptr pRenderer {};
 			fig::text_engine_ptr pTextEngine {};
 			fig::observer_ptr<class Frame> pFrame {};
+			fig::hwnd hwnd {};
 		};
 		std::shared_ptr<ControlRenderContext> _renderContext {};
 		std::shared_ptr<ControlRenderContext> GetRenderContext();

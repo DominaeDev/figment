@@ -25,6 +25,7 @@ namespace fig::gui
 			.pRenderer = pHostWindow->GetSDLRenderer().get(),
 			.pTextEngine = pHostWindow->GetSDLTextEngine().get(),
 			.pFrame = pHostFrame,
+			.hwnd = SDL_GetWindowID(pHostWindow->GetSDLWindow().get()),
 		});
 	}
 
@@ -306,6 +307,13 @@ namespace fig::gui
 		if (_renderContext)
 			return _renderContext->pRenderer;
 		return nullptr;
+	}
+
+	fig::hwnd Control::GetWindowID() const
+	{
+		if (_renderContext)
+			return _renderContext->hwnd;
+		return 0;
 	}
 
 	fig::text_engine_ptr Control::GetSDLTextEngine() 

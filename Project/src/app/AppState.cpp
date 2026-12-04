@@ -83,17 +83,15 @@ namespace fig
 		pTTSBackend = std::make_unique<TTSBackend>();
 
 		// Create main frame
+		bool bMaximized = GetSettings().GetBool(AppSetting::Interface::WindowMaximized);
+		if constexpr (Debugging) { bMaximized = false; }
+
 		auto windowSize = GetSettings().GetPoint2D(AppSetting::Interface::WindowSize);
 		pMainWindow = std::make_shared<Window>(Constants::Application::ApplicationName, 
 			std::max(windowSize.x, Constants::GUI::WindowMinWidth), 
-			std::max(windowSize.y, Constants::GUI::WindowMinHeight));
+			std::max(windowSize.y, Constants::GUI::WindowMinHeight),
+			bMaximized);
 		pMainWindow->CreateFrame<MainFrame>();
-
-		if constexpr (not Debugging)
-		{
-			if (GetSettings().GetBool(AppSetting::Interface::WindowMaximized))
-				SDL_MaximizeWindow(pMainWindow->GetSDLWindow().get());
-		}
 	}
 
 	void Global::State::Release()

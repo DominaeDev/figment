@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "GUITypes.h"
 
@@ -15,10 +15,10 @@ namespace fig::gui
 	class Window
 	{
 	public:
-		Window(fig::string_view title, int32_t width, int32_t height);
+		Window(fig::string_view title, int32_t width, int32_t height, bool maximized);
 		~Window();
 
-		SDL_WindowID GetWindowID() const;
+		fig::hwnd GetWindowID() const;
 
 		void Render();
 		void Update(float fElapsed);
