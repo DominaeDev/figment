@@ -240,11 +240,6 @@ namespace fig::io
 		return Global::GetUserAppPath() / fig::path { Constants::Paths::TemporaryFolder };
 	}
 
-	fig::path GetUserDataFilename(const fig::path& filename)
-	{
-		return GetUserDataFolder() / filename;
-	}
-
 	fig::path GetTemporaryFilename(const fig::path& filename)
 	{
 		return GetTemporaryFolder() / filename;

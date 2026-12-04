@@ -71,6 +71,7 @@ namespace fig::io
 		void SetMeta(MetaTag tag, const fig::string& value) noexcept;
 		void SetMeta(MetaTag tag, const fig::uuid& value) noexcept;
 		void EraseMeta(MetaTag tag) noexcept;
+		void CloneMeta(const Asset& other) noexcept;
 
 		fig::optional_cref<AssetUserSettings> GetUserSettings() const noexcept;
 		AssetUserSettings& GetUserSettings() noexcept;
@@ -129,6 +130,8 @@ namespace fig::io
 			}
 			return false;
 		}
+		
+		size_t RemapMetaReferences(std::unordered_map<fig::uuid, fig::uuid> map);
 
 		int32_t GetOrder() const { return GetUserSettings().value_or({}).order; }
 		bool IsHidden() const { return GetUserSettings().value_or({}).HasFlag(AssetUserSettings::Flag::Hidden); }

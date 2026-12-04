@@ -205,6 +205,15 @@ namespace fig::gui
 			ChangeFolder(GetEventUUID(event));
 			return EventResult::Handled;
 		}
+		else if (IsUserEvent(event, UserEvent::DuplicateAsset))
+		{
+			fig::uuid assetId = GetEventUUID(event);
+			if (Global::GetUserContent().DuplicateAsset(assetId))
+				_pCardList->RefreshCards();
+			else
+				ShowDialogBox("Failed to duplicate character", DialogBoxType::Ok);
+			return EventResult::Handled;
+		}
 		return Screen::OnEvent(event);
 	}
 

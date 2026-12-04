@@ -21,5 +21,6 @@ namespace fig
 		static void CreateFolders();
 		static void DebugCharacter(const fig::uuid& characterId);
 		static void DebugChat(const fig::uuid& chatLogId);
+		static void DeleteOrphanedFiles();
 	};
 }

@@ -695,7 +695,6 @@ namespace fig::io
 
 	size_t UserContentManager::DeleteAssets(std::span<fig::uuid> assetIds)
 	{
-		// Invalidate associated meta data
 		for (auto& assetId : assetIds)
 		{
 			auto associatedAssets = _pAssetMngr->FindAssociatedAssets(assetId);
@@ -728,6 +727,13 @@ namespace fig::io
 		}
 		
 		return DeleteAssets(removeAssetIds);
+	}
+
+	bool UserContentManager::DuplicateAsset(const fig::uuid& assetId)
+	{
+		if (auto count = _pAssetMngr->DuplicateAsset(assetId); count.has_value() and (*count))
+			return true;
+		return false;
 	}
 
 	fig::cref_vector<Asset> UserContentManager::GetCharacters() const noexcept

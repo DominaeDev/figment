@@ -299,8 +299,7 @@ namespace fig::gui
 			Global::GetSettings().SetBool(AppSetting::Interface::WindowMaximized, false);
 			return EventResult::Handled;
 		}
-		
-		if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+		else if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
 		{
 			SDL_KeyboardEvent& keyEvent = event.key;
 			KeyboardMods mods { event };
@@ -559,8 +558,13 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::EditCharacter))
 		{
-			const fig::uuid& characterId = GetUserData<fig::uuid>(event);
+			fig::uuid characterId = GetEventUUID(event);
 			NavigateTo(ScreenType::Editor, NavigationState::Context::Character, characterId, true);
+			return EventResult::Handled;
+		}
+		else if (IsUserEvent(event, UserEvent::DeletedCharacter))
+		{
+			fig::uuid characterId = GetEventUUID(event); // Release memory
 			return EventResult::Handled;
 		}
 		else if (IsUserEvent(event, UserEvent::CreateStory))
@@ -570,13 +574,13 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::EditStory))
 		{
-			const fig::uuid& scenarioId = GetUserData<fig::uuid>(event);
+			fig::uuid scenarioId = GetEventUUID(event);
 			NavigateTo(ScreenType::Editor, NavigationState::Context::Scenario, scenarioId, true);
 			return EventResult::Handled;
 		}
 		else if (IsUserEvent(event, UserEvent::EditCharacterStory))
 		{
-			const fig::uuid& characterId = GetUserData<fig::uuid>(event);
+			fig::uuid characterId = GetEventUUID(event);
 			NavigateTo(ScreenType::Editor, NavigationState::Context::CharacterScenario, characterId, true);
 			return EventResult::Handled;
 		}
@@ -587,7 +591,7 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::EditWorld))
 		{
-			const fig::uuid& worldId = GetUserData<fig::uuid>(event);
+			fig::uuid worldId = GetEventUUID(event);
 			NavigateTo(ScreenType::Editor, NavigationState::Context::World, worldId, true);
 			return EventResult::Handled;
 		}
@@ -598,7 +602,7 @@ namespace fig::gui
 		}
 		else if (IsUserEvent(event, UserEvent::EditUserPersona))
 		{
-			const fig::uuid& userPersonaId = GetUserData<fig::uuid>(event);
+			fig::uuid userPersonaId = GetEventUUID(event);
 			NavigateTo(ScreenType::Editor, NavigationState::Context::UserPersona, userPersonaId, true);
 			return EventResult::Handled;
 		}

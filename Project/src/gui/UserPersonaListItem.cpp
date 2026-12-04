@@ -142,9 +142,12 @@ namespace fig::gui
 		menu.AddSeparator();
 		menu.AddItem("Edit identity\u2026", Icon::EDIT)
 			.SetDelegate([this] {
-				PushEvent(UserEvent::EditUserPersona, &_assetId);
+				PushEvent(UserEvent::EditUserPersona, _assetId);
 			});
-		menu.AddItem("Duplicate");
+		menu.AddItem("Duplicate")
+			.SetDelegate([assetId = _assetId] {
+				PushEvent(UserEvent::DuplicateAsset, assetId);
+			});
 		menu.AddItem("Export\u2026");
 		if (!_userSettings.HasFlag(AssetUserSettings::Flag::Hidden))
 		{

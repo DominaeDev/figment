@@ -212,7 +212,15 @@ namespace fig::gui
 			_pUserPersonaList->Reorder();
 			return EventResult::Continue;
 		}
-
+		else if (IsUserEvent(event, UserEvent::DuplicateAsset))
+		{
+			fig::uuid assetId = GetEventUUID(event);
+			if (Global::GetUserContent().DuplicateAsset(assetId))
+				_pUserPersonaList->RefreshCards();
+			else
+				ShowDialogBox("Failed to duplicate character", DialogBoxType::Ok);
+			return EventResult::Handled;
+		}
 		return EventResult::Pass;
 	}
 }

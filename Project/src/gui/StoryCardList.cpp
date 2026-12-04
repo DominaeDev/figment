@@ -44,12 +44,15 @@ namespace fig::gui
 		menu.AddSeparator();
 		menu.AddItem("Edit story\u2026")
 			.SetDelegate([this, scenarioId] {
-				PushEvent(UserEvent::EditStory, &scenarioId);
+				PushEvent(UserEvent::EditStory, scenarioId);
 			});
 
 		CreateMoveMenu(menu, scenarioId, fig::strings::UI::MenuScenarios);
 
-		menu.AddItem("Duplicate");
+		menu.AddItem("Duplicate")
+			.SetDelegate([scenarioId] {
+				PushEvent(UserEvent::DuplicateAsset, scenarioId);
+			});
 		menu.AddItem("Export\u2026");
 
 		menu.AddSeparator();

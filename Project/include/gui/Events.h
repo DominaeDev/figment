@@ -31,9 +31,10 @@ namespace fig::gui
 
 		CreateCharacter,
 		ImportCharacter,
-		DeleteCharacter,
 		AddedCharacter,
 		EditCharacter,
+		DeletedCharacter,
+
 		CreateStory,
 		EditStory,
 		CreateWorld,
@@ -43,6 +44,7 @@ namespace fig::gui
 
 		EditCharacterStory,
 		EditUserSettings,
+		DuplicateAsset,
 
 		DebugCharacter,
 		DebugChat,

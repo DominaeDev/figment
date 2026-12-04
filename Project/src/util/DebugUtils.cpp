@@ -4,6 +4,7 @@
 #include "user/UserManager.h"
 #include "io/ContentManager.h"
 #include "io/Asset.h"
+#include "io/FileUtility.h"
 #include "data/ModelSettings.h"
 #include "data/Character.h"
 #include "data/Scenario.h"
@@ -28,6 +29,7 @@ namespace fig
 //			ShuffleCards();
 //			CreateFolders();
 //			FlushBrokenAssets();
+//			DeleteOrphanedFiles();
 			GenerateUUIDs(10uz);
 		}
 	}
@@ -300,6 +302,48 @@ namespace fig
 					chatLog.SaveToXml(xml);
 					LogLn(xml);
 				}
+				userMngr.SignOut();
+			}
+		}
+	}
+
+	void DebugUtility::DeleteOrphanedFiles()
+	{
+		if constexpr (Debugging)
+		{
+			auto& userMngr = Global::GetUserManager();
+			if (userMngr.SignInDefaultProfile())
+			{
+				std::unordered_set<fig::uuid> validIds;
+				std::vector<fig::path> orphanedFilenames;
+
+				validIds = userMngr.GetContent().GetAssets().GetAllAssets()
+					| std::views::transform([](auto&& a) { return a.get().id; })
+					| std::ranges::to<std::unordered_set>();
+
+				if (auto filenames = FindFilesInPath(userMngr.GetActiveProfile()->GetPath(), ""))
+				{
+					for (auto& path : *filenames)
+					{
+						fig::string filename = path.filename().u8string();
+						if (auto assetId = fig::uuid::from_str(filename); non_empty(assetId))
+						{
+							if (not validIds.contains(assetId))
+								orphanedFilenames.push_back(path);
+						}
+					}
+				}
+
+				if (non_empty(orphanedFilenames))
+				{
+					LogLn(std::format("Found {} orphaned files:", orphanedFilenames.size()));
+					for (auto& path : orphanedFilenames)
+					{
+						if (Success(DeleteFile(path)))
+							LogLn(std::format("Deleted {}", path.filename().u8string()));
+					}
+				}
+				userMngr.SignOut();
 			}
 		}
 	}

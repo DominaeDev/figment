@@ -64,17 +64,20 @@ namespace fig::gui
 		
 		menu.AddSeparator();
 		menu.AddItem("Edit character\u2026", Icon::EDIT)
-			.SetDelegate([this, characterId] {
-				PushEvent(UserEvent::EditCharacter, &characterId);
+			.SetDelegate([characterId] {
+				PushEvent(UserEvent::EditCharacter, characterId);
 			});
 		menu.AddItem("Edit story\u2026")
-			.SetDelegate([this, characterId] {
-				PushEvent(UserEvent::EditCharacterStory, &characterId);
+			.SetDelegate([characterId] {
+				PushEvent(UserEvent::EditCharacterStory, characterId);
 			});
 
 		CreateMoveMenu(menu, characterId, fig::strings::UI::MenuCharacters);
 
-		menu.AddItem("Duplicate");
+		menu.AddItem("Duplicate")
+			.SetDelegate([characterId] {
+				PushEvent(UserEvent::DuplicateAsset, characterId);
+			});
 		menu.AddItem("Export\u2026");
 
 		menu.AddSeparator();
@@ -168,7 +171,7 @@ namespace fig::gui
 			{
 				if (auto count = Global::GetUserContent().DeleteCharacter(pCard->GetAssetId()))
 				{
-					PushEvent(UserEvent::DeleteCharacter, pCard->GetAssetId());
+					PushEvent(UserEvent::DeletedCharacter, pCard->GetAssetId());
 					RefreshCards();
 				}
 			}

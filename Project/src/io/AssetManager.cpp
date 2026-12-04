@@ -132,6 +132,24 @@ namespace fig::io
 		return UpdateAsset_NoLock(assetId, data, bChecksum);
 	}
 
+	std::expected<size_t, FileError> AssetManager::DuplicateAsset(const fig::uuid& assetId)
+	{
+		std::scoped_lock lock { _assetsMutex };
+
+		std::unordered_map<fig::uuid, fig::uuid> mappedCopies;
+		if (auto result = DuplicateAsset_NoLock(assetId, {}, mappedCopies))
+		{
+			if constexpr (Debugging)
+			{
+				for (auto& pair : mappedCopies)
+					LogLn(std::format("Duplicated asset {} -> {}", (fig::string)pair.first, (fig::string)pair.second));
+			}
+			return (*result).size();
+		}
+		else
+			return std::unexpected(result.error());
+	}
+
 	Asset& AssetManager::CreateAsset_NoLock(AssetTypeDefinition type, const fig::uuid& parentId, const fig::uuid& folderId) noexcept
 	{
 		fig::uuid id = GenerateUUID();
@@ -287,6 +305,72 @@ namespace fig::io
 			return true;
 		}
 		return false;
+	}
+
+	std::expected<fig::cref_vector<Asset>, FileError> AssetManager::DuplicateAsset_NoLock(const fig::uuid& assetId, const fig::uuid& parentId, std::unordered_map<fig::uuid, fig::uuid>& mappedCopies) noexcept
+	{
+		fig::cref_vector<Asset> createdAssets;
+		if (auto itFind = _assets.find(assetId); itFind != std::end(_assets))
+		{
+			auto& asset = itFind->second;
+
+			// Create duplicate of this
+			auto& data = asset.data;
+			if (not asset.HasData())
+			{
+				if (auto error = LoadAsset_NoLock(asset); not error)
+				{
+					// Load error
+					return std::unexpected(error.error());
+				}
+			}
+
+			auto& copy = CreateAsset_NoLock(asset.type, data, parentId, asset.folder_id, false);
+			createdAssets.push_back(copy);
+			mappedCopies[asset.id] = copy.id;
+
+			// Free loaded data
+			ReleaseAssetData_NoLock(asset);
+
+			// Clone meta data
+			copy.CloneMeta(asset);
+			auto now = fig::now();
+			copy.SetMeta(MetaTag::CreatedAt, now);
+			copy.SetMeta(MetaTag::UpdatedAt, now);
+			if (auto userSettings = asset.GetUserSettingsJson(); non_empty(userSettings))
+			{
+				copy.LoadUserSettingsFromJson(userSettings);
+				copy.GetUserSettings().borderStyle = {};
+				copy.GetUserSettings().flags.Unset({ AssetUserSettings::Flag::Default, AssetUserSettings::Flag::Favorite });
+				copy.InvalidateUserSettings();
+			}
+
+			// Duplicate children
+			for (auto& kvp : _assets | std::views::filter([id = asset.id](auto&& kvp) { return kvp.second.parent_id == id; }))
+			{
+				auto& child = kvp.second;
+				if (auto result = DuplicateAsset_NoLock(child.id, copy.id, mappedCopies))
+					createdAssets.append_range(*result);
+				else
+				{
+					// Roll back
+					auto removeIds = createdAssets | std::views::transform([](auto&& a) { return a.get().id; }) | std::ranges::to<std::vector>();
+					DeleteAssets_NoLock(removeIds);
+					return std::unexpected(result.error());
+				}
+			}
+		}
+
+		// Re-map references
+		if (parentId.empty())
+		{
+			for (auto& assetRef : createdAssets)
+			{
+				const_cast<Asset&>(assetRef.get()).RemapMetaReferences(mappedCopies); // Not as naughty as it may appear
+			}
+		}
+
+		return createdAssets;
 	}
 
 	fig::cref_vector<Asset> AssetManager::GetAllAssets() const noexcept
@@ -473,6 +557,23 @@ namespace fig::io
 				return GetAssetDepth_NoLock(a.get().id, depthCache) < GetAssetDepth_NoLock(b.get().id, depthCache);
 			});
 
+			if constexpr (Debugging)
+			{
+				// Validate parents
+				for (auto& asset : changedAssets)
+				{
+					if (auto& parentId = asset.get().parent_id; non_empty(parentId))
+					{
+						if (not _assets.contains(parentId))
+						{
+							LogLn(std::format("Orphaned asset detected: {} [{}]", (fig::string)asset.get().id, (fig::string)parentId));
+							assert(false && "Orphaned asset");
+						}
+					}
+				}
+			}
+
+
 			auto& db = GetDatabase();
 			if (auto result = db.UpsertAssets(changedAssets))
 			{
@@ -491,20 +592,24 @@ namespace fig::io
 		// Flush data in RAM
 		size_t freed = 0uz;
 		for (auto& kvp : _assets)
-		{
-			auto& asset = kvp.second;
-			if (asset.sync_state.has_data and asset.sync_state.file_sync == AssetSyncState::Status::Synchronized)
-			{
-				freed += asset.data.size();
-				asset.data.clear();
-				asset.sync_state.has_data = false;
-				asset.sync_state.file_sync = AssetSyncState::Status::Indeterminate;
-			}
-		}
+			freed += ReleaseAssetData_NoLock(kvp.second);
 		if (freed > 0uz)
 			LogLn(std::format("Freed {} bytes of memory.", freed));
 
 		return bSaved;
+	}
+
+	size_t AssetManager::ReleaseAssetData_NoLock(Asset& asset) noexcept
+	{
+		if (asset.sync_state.has_data and asset.sync_state.file_sync == AssetSyncState::Status::Synchronized)
+		{
+			size_t size = asset.data.size();
+			asset.data.clear();
+			asset.sync_state.has_data = false;
+			asset.sync_state.file_sync = AssetSyncState::Status::Indeterminate;
+			return size;
+		}
+		return 0uz;
 	}
 
 	bool AssetManager::WriteAssetToDisk(Asset& asset)
@@ -671,7 +776,6 @@ namespace fig::io
 		{
 			if (file.value().data.empty())
 			{
-//				auto k = asset.GetFileName();
 				asset.sync_state.error = AssetSyncState::Error::Invalid;
 				return std::unexpected(FileError::ReadError);
 			}
@@ -764,21 +868,32 @@ namespace fig::io
 
 	size_t AssetManager::DeleteAssets_NoLock(std::span<fig::uuid> assetIds) noexcept
 	{
+		// Include children
+		std::unordered_set<fig::uuid> assetsInHierarchy;
+		assetsInHierarchy.insert_range(assetIds);
+		for (auto& assetId : assetIds)
+			assetsInHierarchy.insert_range(GetAssetHierarchy_NoLock(assetId));
+
+		auto removeAssetIds = assetsInHierarchy | std::ranges::to<std::vector>();
+
+		// Sort by ancestry
+		std::unordered_map<fig::uuid, int> depthCache;
+		std::ranges::stable_sort(removeAssetIds, [&](auto& a, auto& b) {
+			return GetAssetDepth_NoLock(a, depthCache) < GetAssetDepth_NoLock(b, depthCache);
+		});
+
 		// Remove from database
 		auto& db = GetDatabase();
 		size_t db_deletions = 0;
-		if (auto result = db.DeleteAssets(assetIds))
+		if (auto result = db.DeleteAssets(removeAssetIds))
 			db_deletions = result.value();
 
 		// Delete files
-		std::unordered_set<fig::uuid> assetFileIds;
-		for (auto& assetId : assetIds)
-			assetFileIds.insert_range(FindRelatedAssets_NoLock(assetId));
-		size_t file_deletions = DeleteAssetFiles_NoLock(make_span(assetFileIds));
+		size_t file_deletions = DeleteAssetFiles_NoLock(removeAssetIds);
 
-		size_t num_deletions = 0uz;
 		// Remove from memory
-		for (auto& assetId : assetIds)
+		size_t num_deletions = 0uz;
+		for (auto& assetId : removeAssetIds)
 			num_deletions += _assets.erase(assetId);
 
 		LogLn(std::format("Deleted {} asset(s) ({} database entries and {} files)", num_deletions, db_deletions, file_deletions));
@@ -867,18 +982,11 @@ namespace fig::io
 	{
 		std::scoped_lock lock { _assetsMutex };
 		if (auto it = _assets.find(assetId); it != _assets.end())
-		{
-			auto& asset = it->second;
-			asset.data.clear();
-			asset.sync_state.has_data = false;
-			asset.sync_state.file_sync = AssetSyncState::Status::Indeterminate;
-			return true;
-		}
-
+			return ReleaseAssetData_NoLock(it->second) > 0uz;
 		return false;
 	}
 
-	std::unordered_set<fig::uuid> AssetManager::FindRelatedAssets_NoLock(const fig::uuid& assetID) const noexcept
+	std::unordered_set<fig::uuid> AssetManager::GetAssetHierarchy_NoLock(const fig::uuid& assetID) const noexcept
 	{
 		std::unordered_set<fig::uuid> assetIDs;
 		std::unordered_set<fig::uuid> openList;

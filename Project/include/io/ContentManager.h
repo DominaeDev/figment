@@ -79,6 +79,8 @@ namespace fig::io
 		bool DeleteAsset(const fig::uuid& assetId);
 		size_t DeleteAssets(std::span<fig::uuid> assetIds);
 		size_t DeleteCharacter(const fig::uuid& assetId);
+		bool DuplicateAsset(const fig::uuid& assetId);
+
 		fig::cref_vector<Asset> GetCharacters() const noexcept;
 		fig::cref_vector<Asset> GetScenarios() const noexcept;
 		fig::cref_vector<Asset> GetWorlds() const noexcept;
@@ -214,7 +216,7 @@ namespace fig::io
 		std::map<fig::uuid, FolderDescriptor> _folders;
 		bool _bInvalidatedFolders { true };
 		
-		std::map<fig::renderer_ptr, std::map<fig::uuid, std::map<fig::texture_ptr, fig::sdl::Texture>>> _cachedTextures;
+		std::map<fig::renderer_ptr, std::map<fig::uuid, std::map<fig::texture_ptr, fig::sdl::Texture>>> _cachedTextures; // <renderer, <assetId, <mask (static), texture>>>
 
 		template <AssetUserSettings::Flag E>
 		bool MarkFlag(const fig::uuid& assetId, bool value);

@@ -204,6 +204,11 @@ namespace fig::io
 		_parameters.erase(tag);
 	}
 
+	void Asset::CloneMeta(const Asset& other) noexcept
+	{
+		_parameters = other._parameters;
+	}
+
 	fig::optional_cref<AssetUserSettings> Asset::GetUserSettings() const noexcept
 	{
 		if (_settings.has_value())
@@ -244,6 +249,34 @@ namespace fig::io
 		}
 
 		SetMeta(MetaTag::Checksum, static_cast<int32_t>(crc32_fast(data.data(), data.size())));
+	}
+
+	size_t Asset::RemapMetaReferences(std::unordered_map<fig::uuid, fig::uuid> map)
+	{
+		std::vector<std::pair<MetaTag, fig::uuid>> changes {};
+		for (auto& kvp : _parameters)
+		{
+			auto key = kvp.first;
+			if ((static_cast<uint8_t>(key) >= static_cast<uint8_t>(MetaTag::ReferenceToCharacter) and static_cast<uint8_t>(key) < static_cast<uint8_t>(MetaTag::ReferenceToUser))
+				or key == MetaTag::ReferenceToUser
+				or key == MetaTag::ReferenceToScenario
+				or key == MetaTag::ReferenceToWorld
+				or key == MetaTag::ReferenceToOriginal)
+			{
+				if (auto ref = GetMeta<fig::uuid>(key); ref.has_value())
+				{
+					if (auto itFind = map.find(*ref); itFind != map.end())
+						changes.push_back({ key, itFind->second });
+				}
+			}
+		}
+
+		for (auto& change : changes)
+		{
+			SetMeta(change.first, change.second);
+		}
+
+		return changes.size();
 	}
 
 	void Asset::SetUpdated(bool bWriteTimestamp)

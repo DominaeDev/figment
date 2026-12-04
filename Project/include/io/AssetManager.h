@@ -55,6 +55,7 @@ namespace fig::io
 
 		bool UpdateAsset(const fig::uuid& assetId, fig::bytes&& data, bool bChecksum = false) noexcept;
 		bool UpdateAsset(const fig::uuid& assetId, fig::byte_span data, bool bChecksum = false) noexcept;
+		std::expected<size_t, FileError> DuplicateAsset(const fig::uuid& assetId);
 
 		bool DeleteAsset(fig::uuid assetId) noexcept;
 		size_t DeleteAssets(std::span<fig::uuid> assetIds) noexcept;
@@ -134,10 +135,11 @@ namespace fig::io
 		fig::optional_cref<Asset> FindAsset_NoLock(const fig::uuid& assetId, AssetTypeDefinition assetType) const noexcept;
 		int32_t GetAssetDepth_NoLock(const fig::uuid& id, std::unordered_map<fig::uuid, int32_t>& depthCache, int32_t depth = 0) const noexcept;
 		int32_t GetFolderDepth_NoLock(const fig::uuid& id, std::unordered_map<fig::uuid, int32_t>& depthCache, int32_t depth = 0) const noexcept;
-		std::unordered_set<fig::uuid> FindRelatedAssets_NoLock(const fig::uuid& assetId) const noexcept;
+		std::unordered_set<fig::uuid> GetAssetHierarchy_NoLock(const fig::uuid& assetId) const noexcept;
 
 		size_t DeleteAssets_NoLock(std::span<fig::uuid> assetIds) noexcept;
 		size_t DeleteAssetFiles_NoLock(std::span<fig::uuid> assetIds) noexcept;
+		size_t ReleaseAssetData_NoLock(Asset& asset) noexcept;
 
 		void ModifyAsset_Void(const fig::uuid& assetId, std::function<void(Asset&)> fn);
 		void ModifyAsset_Void(const Asset& asset, std::function<void(Asset&)> fn);
@@ -151,6 +153,7 @@ namespace fig::io
 		Asset& CreateBitmapAsset_NoLock(ImageAssetType subtype, const fig::sdl::Surface& surface, const fig::uuid& parent) noexcept;
 		bool UpdateAsset_NoLock(const fig::uuid& assetId, fig::bytes&& data, bool bChecksum) noexcept;
 		bool UpdateAsset_NoLock(const fig::uuid& assetId, fig::byte_span data, bool bChecksum) noexcept;
+		std::expected<fig::cref_vector<Asset>, FileError> DuplicateAsset_NoLock(const fig::uuid& assetId, const fig::uuid& parentId, std::unordered_map<fig::uuid, fig::uuid>& mappedCopies) noexcept;
 
 		fig::expected_ref<Asset, FileError> ImportCharacter_NoLock(const fig::path& filename, CharacterDataFormat format, const fig::uuid& folderId);
 		fig::expected_ref<Asset, FileError> ImportScenario_NoLock(const fig::path& filename);

@@ -30,8 +30,6 @@ namespace fig::io
 		return count;
 	}
 	
-	fig::path GetUserDataFolder();
-	fig::path GetUserDataFilename(const fig::path& filename);
 	fig::path GetTemporaryFolder();
 	fig::path GetTemporaryFilename(const fig::path& filename);
 	fig::path GetPackagesFolder();
