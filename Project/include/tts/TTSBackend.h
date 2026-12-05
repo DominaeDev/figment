@@ -42,6 +42,7 @@ namespace fig::tts
 
 		std::expected<std::vector<TTSTask>, TTSError> Speak(fig::uuid characterId, fig::string_view text, fig::uuid sourceId = {}, bool split = true);
 		std::expected<TTSTask, TTSError> Design(fig::string_view text, fig::string_view instruct, uint32_t seed = 0);
+		std::expected<TTSTask, TTSError> GenerateVoicePreview(const AudioData& audioData, fig::string_view referenceText, fig::string_view text, uint32_t seed = 0);
 
 		std::vector<fig::tts::VoiceModel> GetVoiceModels() const;
 		std::vector<fig::tts::TTSBackendInfo> GetBackendSettings() const;

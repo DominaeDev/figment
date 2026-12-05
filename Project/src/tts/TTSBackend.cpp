@@ -307,6 +307,9 @@ namespace fig::tts
 
 			for (auto& phrase : phrases)
 			{
+				if (empty_or_whitespace_or_punctuation(phrase))
+					continue;
+
 				if (auto task = EnqueueTask(fig::tts::TTSTaskType::Speech, 
 					TTSTaskArguments {
 						.modelId = modelId, 
@@ -320,7 +323,7 @@ namespace fig::tts
 			}
 
 		}
-		else if (not empty_or_whitespace(content)) // Don't split
+		else if (not empty_or_whitespace_or_punctuation(content)) // Don't split
 		{
 			if (auto task = EnqueueTask(fig::tts::TTSTaskType::Speech, 
 				TTSTaskArguments {
@@ -355,6 +358,30 @@ namespace fig::tts
 				.seed = seed,
 			}))
 			return std::move(task).value();
+		else
+			return std::unexpected(TTSError::Unavailable);
+	}
+
+	std::expected<TTSTask, TTSError> TTSBackend::GenerateVoicePreview(const AudioData& audioData, fig::string_view referenceText, fig::string_view text, uint32_t seed)
+	{
+		if (audioData.empty() or referenceText.empty())
+			return std::unexpected(TTSError::Failed);
+
+		fig::uuid modelId = Global::GetUserSettings().GetUUID(fig::io::UserSetting::TTS::SpeechModel);
+
+		if (auto task = EnqueueTask(fig::tts::TTSTaskType::Preview,
+			TTSTaskArguments {
+				.modelId = modelId,
+				.text = fig::string { text },
+				.voiceReference = TTSVoiceRef {
+					.pData = &audioData,
+					.referenceText = fig::string { referenceText },
+				},
+				.seed = seed,
+			}))
+		{
+			return std::move(task).value();
+		}
 		else
 			return std::unexpected(TTSError::Unavailable);
 	}
@@ -439,6 +466,7 @@ namespace fig::tts
 			if (auto response = _pHttp->Post("/v1/audio/speech", request))
 			{
 				return TTSPayload {
+					.task = task,
 					.audioData = std::move(AudioData::FromBytes(std::move(response.payload))),
 					.sourceId = args.sourceId,
 				};
@@ -461,6 +489,37 @@ namespace fig::tts
 			if (auto response = _pHttp->Post("/v1/audio/speech", request))
 			{
 				return TTSPayload {
+					.task = task,
+					.audioData = std::move(AudioData::FromBytes(std::move(response.payload))),
+					.sourceId = args.sourceId,
+				};
+			}
+			else
+				return std::unexpected(TTSError::Failed);
+		}
+		else if (task == TTSTaskType::Preview)
+		{
+			fig::string request;
+			if (non_empty(voiceDataBase64))
+			{
+				string ref_text = args.voiceReference.referenceText;
+				request = std::format(R"({{
+					"model": "{0}",
+					"input": "{1}",
+					"voice_ref": {{ "type": "base64", "data": "{2}" }},
+					"reference_text": "{3}",
+					"seed": {4}
+				}})", (fig::string)args.modelId, args.text, voiceDataBase64, ref_text, seed);
+			}
+			else
+			{
+				return std::unexpected(TTSError::Failed);
+			}
+
+			if (auto response = _pHttp->Post("/v1/audio/speech", request))
+			{
+				return TTSPayload {
+					.task = task,
 					.audioData = std::move(AudioData::FromBytes(std::move(response.payload))),
 					.sourceId = args.sourceId,
 				};

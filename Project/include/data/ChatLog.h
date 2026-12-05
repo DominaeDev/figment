@@ -15,7 +15,7 @@ namespace fig::data
 
 		void AddMessage(ChatMessage&& message) noexcept;
 		void AddMessage(const ChatMessage& message) noexcept;
-		void RemoveMessage(const fig::uuid& subMessageId) noexcept;
+		size_t RemoveMessage(const fig::uuid& subMessageId) noexcept;
 
 		const std::vector<ChatMessage>& GetMessages() const noexcept { return _messages; }
 		const SearchIndex& GetSearchIndex() const noexcept { return _searchIndex; }

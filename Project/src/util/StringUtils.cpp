@@ -218,6 +218,19 @@ namespace fig
 		return str;
 	}
 
+	bool empty_or_whitespace_or_punctuation(fig::string_view text) noexcept
+	{
+		const char* pCursor = text.data();
+		size_t remaining = text.size();
+		while (remaining > 0)
+		{
+			char32_t codepoint = SDL_StepUTF8(&pCursor, &remaining);
+			if (!is_whitespace(codepoint) and !is_punctuation(codepoint))
+				return false;
+		}
+		return true;
+	}
+
 	int32_t compare(fig::string_view a, fig::string_view b, bool ignoreCase)
 	{
 		if (!ignoreCase)

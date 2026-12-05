@@ -55,6 +55,7 @@ namespace fig
 	bool is_punctuation(char32_t ch) noexcept;
 	bool empty_or_whitespace(fig::string_view s) noexcept;
 	bool empty_or_whitespace(const fig::wstring& s) noexcept;
+	bool empty_or_whitespace_or_punctuation(fig::string_view text) noexcept;
 	bool begins_with(const fig::string& str, const fig::string& prefix, bool ignore_case = false);
 	bool ends_with(const fig::string& str, const fig::string& suffix, bool ignore_case = false);
 	std::vector<fig::string> split(fig::string s, char delimiter, bool removeEmpty = true);

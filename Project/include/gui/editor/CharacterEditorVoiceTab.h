@@ -29,6 +29,9 @@ namespace fig::gui
 		
 		void Generate() noexcept;
 		void PlayStop() noexcept;
+		void LoadAudioFile();
+		void Preview();
+
 		void SetStatusMessage(fig::string_view message);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
 
@@ -38,8 +41,10 @@ namespace fig::gui
 
 		fig::observer_ptr<class ButtonWithLabel> _pGenerateButton;
 		fig::observer_ptr<class ButtonWithIcon> _pPlayButton;
-		fig::observer_ptr<class ButtonWithLabelAndIcon> _pSaveButton;
-		fig::observer_ptr<class ButtonWithLabelAndIcon> _pDiscardButton;
+
+		fig::observer_ptr<class ButtonWithLabel> _pLoadFileButton;
+		fig::observer_ptr<class TextInput> _pTranscript;
+		fig::observer_ptr<class ButtonWithLabel> _pPreviewButton;
 
 		fig::observer_ptr<class TextInput> _pCustomPrompt;
 		fig::observer_ptr<class StaticText> _pStatusText;
@@ -51,6 +56,8 @@ namespace fig::gui
 
 		fig::tts::AudioResultQueue _audioResultQueue {};
 		fig::tts::VoicePrint _voicePrint;
+		fig::tts::AudioData _loadedAudioData;
+
 		bool _bIsPlaying = false;
 		bool _bChanged = false;
 

@@ -51,6 +51,7 @@ namespace fig::io
 		All,
 		Characters,
 		Images,
+		Audio,
 	};
 	using PathList = std::vector<fig::path>;
 	using OpenFileDialogDelegate = std::function<void(fig::path)>;

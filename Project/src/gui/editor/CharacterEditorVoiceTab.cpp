@@ -10,6 +10,7 @@
 #include "audio/AudioManager.h"
 #include "tts/TTSBackend.h"
 #include "io/ContentManager.h"
+#include "io/FileUtility.h"
 
 using namespace fig::data;
 using namespace fig::tts;
@@ -99,7 +100,7 @@ namespace fig::gui
 		auto pSizer = SetSizer<VerticalSizer>();
 		auto pDesignerSizer = new VerticalSizer();
 
-		CreateHeader(this, pSizer, "Voice parameters");
+		CreateHeader(this, pSizer, "Voice designer");
 
 		// Gender
 		auto pGenderSizer = CreateGroup(this, pDesignerSizer, "Pitch");
@@ -157,8 +158,6 @@ namespace fig::gui
 		_pCustomPrompt->SetMaxWidth(532);
 		pDesignerSizer->Add(_pCustomPrompt, 0, SizerFlag::Expand);
 
-		pSizer->Add(pDesignerSizer, 0, SizerFlag::Expand);
-
 		// Buttons
 		_pGenerateButton = CreateControl<ButtonWithLabel>("Generate voice");
 		_pGenerateButton->SetHeight(35);
@@ -179,6 +178,8 @@ namespace fig::gui
 		pDesignerSizer->AddSpacer(24);
 		pDesignerSizer->Add(pButtonSizer, 0, SizerFlag::FixedSize, 35);
 
+		pSizer->Add(pDesignerSizer, 0, SizerFlag::Expand);
+
 		pMale->SetOn(args.pCharacter->gender.IsConventional(ConventionalGender::Male));
 		pFemale->SetOn(not args.pCharacter->gender.IsConventional(ConventionalGender::Male));
 
@@ -189,6 +190,26 @@ namespace fig::gui
 			_pPlayButton->SetEnabled(true);
 		}
 
+		pSizer->AddSpacer(100);
+
+		CreateHorizontalLine(this, pSizer);
+
+		CreateHeader(this, pSizer, "From audio file");
+
+		_pLoadFileButton = CreateControl<ButtonWithLabel>("Load file");
+		_pLoadFileButton->SetDelegate([this] {
+			LoadAudioFile();
+		});
+		pSizer->Add(_pLoadFileButton, 0);
+
+		CreateLabel(this, pSizer, "Transcript");
+		_pTranscript = CreateControl<TextBox>();
+		_pTranscript->SetMaxWidth(532);
+		pSizer->Add(_pTranscript, 0, SizerFlag::Expand);
+
+		_pPreviewButton = CreateControl<ButtonWithLabel>("Preview");
+		_pPreviewButton->SetDelegate([this] { Preview(); });
+		pSizer->Add(_pPreviewButton, 0);
 		return true;
 	}
 
@@ -380,13 +401,21 @@ namespace fig::gui
 		_pStatusText->SetText(message);
 	}
 
-	void CharacterEditorVoiceTab::OnAudioResult(fig::tts::TTSResult&& payload)
+	void CharacterEditorVoiceTab::OnAudioResult(TTSResult&& payload)
 	{
 		if (payload.has_value())
 		{
-			_voicePrint.audioData = std::move(payload->audioData);
-			Global::GetAudioManager().StopAllSounds();
-			Global::GetAudioManager().EnqueueSound(_voicePrint.audioData.AsBytes());
+			if ((*payload).task == TTSTaskType::Preview)
+			{
+				Global::GetAudioManager().StopAllSounds();
+				Global::GetAudioManager().EnqueueSound(payload->audioData.AsBytes());
+			}
+			else
+			{
+				Global::GetAudioManager().StopAllSounds();
+				Global::GetAudioManager().EnqueueSound(payload->audioData.AsBytes());
+				_voicePrint.audioData = std::move(payload->audioData);
+			}
 
 			SetStatusMessage("");
 			_pPlayButton->SetEnabled(true);
@@ -400,7 +429,7 @@ namespace fig::gui
 
 	EditorTabBase::SaveResult CharacterEditorVoiceTab::OnSave() noexcept
 	{
-		if (not _bChanged or _voicePrint.audioData.empty())
+		if (not _bChanged or _voicePrint.audioData.empty() or _voicePrint.referenceText.empty())
 			return {};
 
 		VoiceSettings voiceSettings;
@@ -415,4 +444,50 @@ namespace fig::gui
 		return {};
 	}
 
+	void CharacterEditorVoiceTab::LoadAudioFile()
+	{
+		ShowOpenFileDialog(GetSDLWindow(), OpenFileDialogType::Audio, [this](fig::path filename) {
+			if (auto data = ReadFile(filename); data.has_value() and non_empty(*data))
+			{
+				// Check format
+				if (Global::GetAudioManager().ValidateAudioData(*data))
+				{
+					_loadedAudioData = AudioData::FromBytes(std::move(*data));
+
+					Global::GetAudioManager().StopAllSounds();
+					Global::GetAudioManager().EnqueueSound(_loadedAudioData.AsBytes());
+				}
+			}
+		});
+	}
+
+	void CharacterEditorVoiceTab::Preview()
+	{
+		auto referenceText = _pTranscript->GetText();
+
+		if (_loadedAudioData.empty() or referenceText.empty())
+			return;
+		
+		bool isServerRunning = Global::GetTTSBackend().GetStatus() >= TTSStatus::ServerStarted;
+		fig::string phrase = std::format(Constants::TTS::ExamplePhrase, _characterName);
+
+		uint32_t seed = GetRandomNumber<uint32_t>();
+
+		if (auto result = Global::GetTTSBackend().GenerateVoicePreview(_loadedAudioData, referenceText, phrase))
+		{
+			_voicePrint = {
+				.referenceText = fig::string { referenceText },
+				.language = "en",
+				.seed = seed,
+				.audioData = _loadedAudioData,
+			};
+
+			_audioResultQueue.Add(std::move(result).value());
+			_pGenerateButton->SetEnabled(false);
+			_pPlayButton->SetEnabled(false);
+
+			SetStatusMessage(isServerRunning ? fig::strings::TTS::Generating : fig::strings::TTS::ServerInitializing);
+			Global::GetAudioManager().StopAllSounds();
+		}
+	}
 }

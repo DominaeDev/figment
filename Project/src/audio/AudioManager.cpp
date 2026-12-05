@@ -179,4 +179,17 @@ namespace fig::audio
 			return clip.clipId == clipId;
 		}) > 0uz;
 	}
+
+	bool AudioManager::ValidateAudioData(fig::byte_span data)
+	{
+		if (SDL_IOStream* io = SDL_IOFromConstMem(data.data(), data.size()))
+		{
+			AudioClip clip;
+			if (not SDL_LoadWAV_IO(io, true, &clip.spec, &clip.audioData, &clip.audioLength))
+				return false; // Error
+
+			return clip.spec.format != SDL_AUDIO_UNKNOWN;
+		}
+		return false;
+	}
 }

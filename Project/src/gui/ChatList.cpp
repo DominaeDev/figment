@@ -328,7 +328,7 @@ namespace fig::gui
 	{
 		if (non_empty(item.chatLogId) and item.chatLogId == Global::GetChatOrchestrator().GetActiveChatIds().second)
 		{
-			ShowDialogBox("Cannot delete an active chat.", DialogBoxType::Ok);
+			ShowDialogBox("Cannot delete a chat in progress.", DialogBoxType::Ok);
 			return;
 		}
 

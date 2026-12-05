@@ -11,6 +11,7 @@ namespace fig::tts
 		Undefined = 0,
 		Speech,
 		Design,
+		Preview,
 		Unload,
 	};
 
@@ -31,6 +32,7 @@ namespace fig::tts
 
 	struct TTSPayload
 	{
+		TTSTaskType task;
 		AudioData audioData;
 		fig::uuid sourceId;
 	};

@@ -335,6 +335,10 @@ namespace fig::io
 			filters = Constants::Paths::Filters::ImageFiles;
 			nFilters = SDL_arraysize(Constants::Paths::Filters::ImageFiles);
 			break;
+		case OpenFileDialogType::Audio:
+			filters = Constants::Paths::Filters::AudioFiles;
+			nFilters = SDL_arraysize(Constants::Paths::Filters::AudioFiles);
+			break;
 		default:
 			filters = Constants::Paths::Filters::AllFiles;
 			nFilters = SDL_arraysize(Constants::Paths::Filters::AllFiles);
