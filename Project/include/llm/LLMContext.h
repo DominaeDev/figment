@@ -48,7 +48,7 @@ namespace fig::llm
 		void DiscardByTTL(int32_t current_turn);
 		void EraseChat();
 
-		void TokenizeUncached(std::weak_ptr<fig::chat::ChatSession> pSession);
+		void TokenizeUncached();
 		bool DiscardBlock(const ContextBlock& block);
 
 		void RebuildBatch();

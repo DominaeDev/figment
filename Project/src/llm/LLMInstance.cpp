@@ -217,7 +217,7 @@ namespace fig::llm
 			});
 		}
 
-		_contextState.TokenizeUncached(_pSession);
+		_contextState.TokenizeUncached();
 
 		_contextState.LoadHistory(args.history, _pSession, toI(Constants::DefaultModelSettings::MaxResponseLength * 1.5));
 		RefreshActiveResponses();
@@ -408,7 +408,7 @@ namespace fig::llm
 		LogLn(std::format("## Turn: {}", current_turn));
 
 		// Tokenize uncached messages
-		_contextState.TokenizeUncached(_pSession);
+		_contextState.TokenizeUncached();
 
 		if constexpr (Disabled) // State vars
 		{
@@ -1310,8 +1310,11 @@ namespace fig::llm
 		content = processed;
 
 		if (msgType == MessageType::Undefined)
-			msgType = ChatFormatter::DetectMessageType(content);
-	
+		{
+			if (non_empty(subMessages))
+				msgType = subMessages.front().msgType;
+		}
+
 		if (msgType == MessageType::SystemMessage) //! @correctness
 			role = Role::System;
 		else if (msgType == MessageType::Narration)
@@ -1320,56 +1323,76 @@ namespace fig::llm
 			role = Role::Director;
 
 		fig::uuid responseId = _CreateUUID();
-		fig::uuid subMessageId = _CreateUUID();
+//		fig::uuid subMessageId = _CreateUUID();
 		int32_t current_turn = GetCurrentTurn();
 
-		ContextBlockFlags blockFlags {};
-		if (not bVisible)
-			blockFlags.Set(ContextBlockFlag::SystemInstruction);
+		{
+			std::scoped_lock lock(_stateMutex, _resultMutex);
 
-		LockAndDo([&] {
-			assert(non_empty(responseId) and non_empty(subMessageId));
-			
+			auto [prefix, suffix] = get_chat_template_prefix_suffix(role, identifier);
+			ttl = ttl > 0 ? ttl + 1 : 0;
+
+			// Template prefix
 			_contextState.AppendBlock(ContextBlock {
-				.role = role,
-				.name = identifier,
-				.content = content,
-				.tokens {},
-				.flags { blockFlags },
+				.content = prefix,
+				.flags { ContextBlockFlag::Partial },
 				.sequenceSlots { SequenceSlot::Shared }, //! @seq
 				.turn = current_turn,
 				.ttl = ttl > 0 ? ttl + 1 : 0,
 				.responseId = responseId,
-				.subMessageId = subMessageId,
+				.subMessageId = {},
 			});
-		}, _stateMutex);
 
-		if (bVisible)
-		{
-			LockAndDo([&] {
-				// Add message to result queue
-				int32_t subMessageIndex = 0;
-				for (auto const& subMsg : subMessages)
+			// Content(s)
+			int32_t subMessageIndex = 0;
+			for (auto& subMessage : subMessages)
+			{
+				auto subContent = ChatFormatter::FormatMessage(subMessage.content, identifier, subMessage.msgType);
+
+				_contextState.AppendBlock(ContextBlock {
+					.role = role,
+					.content = subContent,
+					.tokens {},
+					.flags { ContextBlockFlag::Partial },
+					.sequenceSlots { SequenceSlot::Shared }, //! @seq
+					.turn = current_turn,
+					.ttl = ttl > 0 ? ttl + 1 : 0,
+					.responseId = responseId,
+					.subMessageId = _CreateUUID(),
+				});
+
+				if (bVisible)
 				{
-					fig::uuid subMessageId = _CreateUUID(); //! @todo
-
-					_activeResponseIds.insert({ responseId, subMessageId });
+					auto& block = _contextState.GetBlocks().back();
+					_activeResponseIds.insert({ block.responseId, block.subMessageId });
 
 					_resultQueue.push(MessagePiece {
-						.responseId = responseId,
-						.subMessageId = subMessageId,
+						.responseId = block.responseId,
+						.subMessageId = block.subMessageId,
 						.identifier = identifier,
-						.content = ChatFormatter::Wrap(subMsg.content, subMsg.msgType),
+						.content = ChatFormatter::Wrap(subMessage.content, subMessage.msgType), //! @hmm
 						.role = role,
-						.msgType = subMsg.msgType,
+						.msgType = subMessage.msgType,
 						.endOfMessage = true,
 						.allowTTS = bAllowTTS,
 						.turn = current_turn,
 						.subMessageIndex = subMessageIndex++,
 					});
 				}
-			}, _resultMutex);
-		}
+			}
+
+			// Template suffix
+			_contextState.AppendBlock(ContextBlock {
+				.content = suffix,
+				.flags { ContextBlockFlag::Partial },
+				.sequenceSlots { SequenceSlot::Shared }, //! @seq
+				.turn = current_turn,
+				.ttl = ttl > 0 ? ttl + 1 : 0,
+				.responseId = responseId,
+				.subMessageId = {},
+			});
+		};
+
 		return true;
 	}
 

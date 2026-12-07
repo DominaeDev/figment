@@ -59,35 +59,31 @@ namespace fig::llm
 		_cache->Clear();
 	}
 
-	void LLMContext::TokenizeUncached(std::weak_ptr<fig::chat::ChatSession> wpSession)
+	void LLMContext::TokenizeUncached()
 	{
-		if (auto pSession = wpSession.lock())
+		// Tokenize uncached messages
+		for (auto& block : _blocks)
 		{
-			auto& staging = pSession->GetStaging();
+			if (block.is_static() or block.is_cached() or block.is_discarded() or non_empty(block.tokens))
+				continue;
 
-			// Tokenize uncached messages
-			for (auto& block : _blocks)
+			fig::string content = block.content;
+
+			if (not block.is_partial())
 			{
-				if (block.is_static() or block.is_cached() or block.is_discarded() or non_empty(block.tokens))
-					continue;
-
-				fig::string content = block.content;
-
 				if (block.is_continuation()) // Continue response
 					content = apply_chat_template_prefix(block.role, content, block.name); //! name?
-				else if (block.role == Role::System)
-					content = apply_chat_template(block.role, block.name, content);
-				else
+				else if (block.role != Role::System)
 				{
 					ChatFormatter::CompleteMessage(content);
 					content = apply_chat_template(block.role, block.name, content);
 				}
-				content = eval_text(content, staging.GetContext(block.role)); //! @move?
-				block.tokens = llama::tokenize(_pVocab, content, false);
-
-				block.attn_position = -1;
-				block.cache_position = -1;
 			}
+
+			block.tokens = llama::tokenize(_pVocab, content, false); //! @tokenize
+
+			block.attn_position = -1;
+			block.cache_position = -1;
 		}
 	}
 
@@ -607,7 +603,7 @@ namespace fig::llm
 				fig::string content = message.content;
 				content = ChatFormatter::FormatMessage(content, name, message.msgType);
 				content = apply_chat_template(message.role, name, content);
-				auto tokens = llama::tokenize(_pVocab, content, false);
+				auto tokens = llama::tokenize(_pVocab, content, false); //! @tokenize
 				
 				remaining_tokens -= toI(tokens.size());
 				if (remaining_tokens >= 0)

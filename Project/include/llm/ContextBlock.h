@@ -15,7 +15,7 @@ namespace fig::llm
 		Volatile = 1 << 3,				// Should discard immediately
 		Discard = 1 << 4,				// Tagged for removal
 		Contination = 1 << 5,			// Incomplete prompt template
-		SystemInstruction = 1 << 6,		// Hidden pre-response instruction
+		Partial = 1 << 6,				// Don't apply prompt template
 	};
 	using ContextBlockFlags = EnumFlags<ContextBlockFlag>;
 
@@ -42,6 +42,7 @@ namespace fig::llm
 		inline bool is_temporary() const { return ttl > 0; }
 		inline bool is_persona() const { return flags.IsSet(ContextBlockFlag::Persona); }
 		inline bool is_continuation() const { return flags.IsSet(ContextBlockFlag::Contination); }
+		inline bool is_partial() const { return flags.IsSet(ContextBlockFlag::Partial); }
 		inline bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
 
 		Sequence get_any_sequence_id() const noexcept;
