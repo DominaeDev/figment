@@ -1,52 +1,44 @@
 ﻿#pragma once
 
+#include "data/ChatMessage.h"
+
 namespace fig::chat
 {
+	struct ChatMessageEvent
+	{
+		enum class Type
+		{
+			NewMessage,
+			ModifiedMessage,
+			RemovedMessage,
+		} type;
+
+		MessageId msgId;
+		fig::string content;
+		MessagePiece msgPiece;
+	};
+
+    using ChatMessageEventDelegate = std::function<void(const ChatMessageEvent&)>;
+
 	class MessagePoller
 	{
 	public:
-		struct Message
-		{
-			fig::uuid responseId;
-			fig::uuid subMessageId;
-			fig::chat::Role role { fig::chat::Role::Undefined };
-			fig::chat::MessageType msgType { fig::chat::MessageType::Undefined };
-			fig::string content;
-			bool complete {};
-			bool allowTTS {};
-			int32_t turn {};
-			int32_t subTurn {};
-		};
 		using CallbackId = uint32_t;
-		using MessageCallback = std::function<void(const Message&)>;
-
-		struct RemovedMessage
-		{
-			fig::uuid responseId;
-			fig::uuid subMessageId;
-		};
-		using RemovedMessageCallback = std::function<void(const RemovedMessage&)>;
-
-		CallbackId RegisterObserver(MessageCallback onMessage, RemovedMessageCallback onRemovedMessage);
+		CallbackId RegisterObserver(ChatMessageEventDelegate fnDelegate);
 		void UnregisterObserver(CallbackId id);
 
 		void Update(float fElapsed);
 
 	private:
 		void Poll();
+		void NotifyObservers(ChatMessageEvent&& event);
 
 	private:
 		float _fPollTimer = 0.0f;
 
-		std::vector<Message> _messages {};
-		std::map<fig::uuid, size_t> _messagesById {}; // Sub-message id
+		std::map<fig::uuid, fig::data::ChatMessage> _messages {};
 
-		struct Observer
-		{
-			MessageCallback fnOnMessage;
-			RemovedMessageCallback fnOnRemovedMessage;
-		};
-		std::unordered_map<CallbackId, Observer> _observers {};
+		std::unordered_map<CallbackId, ChatMessageEventDelegate> _observers {};
 		CallbackId _nextCallbackId = 1;
 	};
 }

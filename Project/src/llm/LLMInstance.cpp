@@ -339,12 +339,11 @@ namespace fig::llm
 		{	// Lock state
 			std::scoped_lock lock(_stateMutex, _resultMutex);
 			queue_clear(_resultQueue);
-			_removedMessages.clear();
+			EraseAllMessages_NoLock();
 
 			if (_staging.IsGroupChat() && _options.groupChatMode == ChatOptions::GroupChatMode::SwapPersonas)
 				SwapPersona(Role::Undefined, true);
 
-			_contextState.EraseChat();
 			SetReadyState(ReadyState::Ready);
 		}
 
@@ -548,6 +547,7 @@ namespace fig::llm
 
 		fig::uuid responseId = args.responseId.empty() ? _CreateUUID() : args.responseId;
 		fig::uuid subMessageId = args.subMessageId.empty() ? _CreateUUID() : args.subMessageId;
+		fig::uuid lastSubMessageId = subMessageId;
 		fig::string userName = GetNameOf(Role::User);
 
 		auto& response_pos = _contextState.response_pos; 
@@ -882,7 +882,7 @@ namespace fig::llm
 							.content = sendMsg,
 							.role = responderRole,
 							.msgType = msgType,
-							.isComplete = bEndOfMessageType,
+							.endOfMessage = bEndOfMessageType,
 							.allowTTS = true,
 							.turn = current_turn,
 							.subMessageIndex = current_sub_turn,
@@ -895,6 +895,7 @@ namespace fig::llm
 				if (bEndOfMessageType)
 				{
 					msgType = MessageType::Undefined;
+					lastSubMessageId = subMessageId;
 					subMessageId = _CreateUUID();
 					current_sub_turn++;
 
@@ -953,6 +954,7 @@ namespace fig::llm
 			}
 			else
 			{
+				assert(non_empty(responseId) and non_empty(subMessageId));
 				_contextState.AppendBlock(ContextBlock {
 					.role = responderRole,
 					.name = responderId,
@@ -961,7 +963,7 @@ namespace fig::llm
 					.sequenceSlots { SequenceSlot::Shared },
 					.turn = current_turn,
 					.responseId = responseId,
-					.subMessageId = subMessageId,
+					.subMessageId = lastSubMessageId,
 				});
 			}
 		}
@@ -991,7 +993,7 @@ namespace fig::llm
 					.content = varText,
 					.role = Role::System,
 					.msgType = MessageType::SystemMessage,
-					.isComplete = true,
+					.endOfMessage = true,
 					.turn = current_turn,
 				});
 			}
@@ -1091,7 +1093,7 @@ namespace fig::llm
 			if (generateArgs.subMessageId.empty())
 				generateArgs.subMessageId = _CreateUUID();
 
-			_activeResponseIds.insert(generateArgs.responseId);
+			_activeResponseIds.insert({ generateArgs.responseId, generateArgs.subMessageId });
 
 			bWaiting = true;
 			auto prepareError = __PrepareGeneration(prepareArgs);
@@ -1209,7 +1211,7 @@ namespace fig::llm
 				.content = message,
 				.role = Role::System,
 				.msgType = MessageType::SystemMessage,
-				.isComplete = true,
+				.endOfMessage = true,
 				.turn = current_turn,
 			});
 		}, _resultMutex);
@@ -1318,6 +1320,7 @@ namespace fig::llm
 			role = Role::Director;
 
 		fig::uuid responseId = _CreateUUID();
+		fig::uuid subMessageId = _CreateUUID();
 		int32_t current_turn = GetCurrentTurn();
 
 		ContextBlockFlags blockFlags {};
@@ -1325,6 +1328,8 @@ namespace fig::llm
 			blockFlags.Set(ContextBlockFlag::SystemInstruction);
 
 		LockAndDo([&] {
+			assert(non_empty(responseId) and non_empty(subMessageId));
+			
 			_contextState.AppendBlock(ContextBlock {
 				.role = role,
 				.name = identifier,
@@ -1335,20 +1340,21 @@ namespace fig::llm
 				.turn = current_turn,
 				.ttl = ttl > 0 ? ttl + 1 : 0,
 				.responseId = responseId,
+				.subMessageId = subMessageId,
 			});
 		}, _stateMutex);
 
 		if (bVisible)
 		{
 			LockAndDo([&] {
-				_activeResponseIds.insert(responseId);
-
 				// Add message to result queue
 				int32_t subMessageIndex = 0;
 				for (auto const& subMsg : subMessages)
 				{
-					fig::uuid subMessageId = _CreateUUID();
-					
+					fig::uuid subMessageId = _CreateUUID(); //! @todo
+
+					_activeResponseIds.insert({ responseId, subMessageId });
+
 					_resultQueue.push(MessagePiece {
 						.responseId = responseId,
 						.subMessageId = subMessageId,
@@ -1356,7 +1362,7 @@ namespace fig::llm
 						.content = ChatFormatter::Wrap(subMsg.content, subMsg.msgType),
 						.role = role,
 						.msgType = subMsg.msgType,
-						.isComplete = true,
+						.endOfMessage = true,
 						.allowTTS = bAllowTTS,
 						.turn = current_turn,
 						.subMessageIndex = subMessageIndex++,
@@ -1522,7 +1528,7 @@ namespace fig::llm
 		return turn;
 	}
 
-	std::vector<RemovedMessage> LLMInstance::EraseMessages(int numMessages)
+	std::vector<RemovedMessage> LLMInstance::DiscardBlocks(int numMessages)
 	{
 		if (!IsReadyAndAvailable() || numMessages < 1)
 			return {};
@@ -1532,8 +1538,6 @@ namespace fig::llm
 			return {};
 
 		auto& blocks = _contextState.GetBlocks();
-
-		int32_t min_turn = std::numeric_limits<int32_t>::max();
 
 		std::vector<RemovedMessage> removedMsgs;
 		removedMsgs.reserve(numMessages);
@@ -1551,30 +1555,38 @@ namespace fig::llm
 				block.role,
 			});
 
-			min_turn = std::min(min_turn, block.turn);
-			if (block.is_instruction())
-				continue; // Don't count invisible blocks
 			if (++numDiscarded >= numMessages)
 				break;
 		}
 
-		// Remove any pre-response instructions for the removed turn
-		for (auto& block : blocks
-			| std::views::filter([min_turn](auto&& b) { return b.turn == min_turn and not b.is_discarded() and b.is_instruction(); }))
-		{
-			block.Discard();
-			removedMsgs.push_back(RemovedMessage {
-				block.responseId,
-				block.subMessageId,
-				block.content,
-				block.role,
-			});
-		}
-
 		LockAndDo([this, &removedMsgs] {
-			_removedMessages.insert_range(std::end(_removedMessages), std::move(removedMsgs));
+			for (auto& removedMsg : removedMsgs)
+				_removedMessages.push_back({ removedMsg.responseId, removedMsg.subMessageId });
 		}, _resultMutex);
 		return removedMsgs;
+	}
+	
+	std::vector<RemovedMessage> LLMInstance::EraseMessages(int32_t count)
+	{
+		if (!IsReadyAndAvailable() or count <= 0)
+			return {};
+
+		int32_t discard_count = 0;
+		{
+			std::unique_lock lock(_stateMutex, std::defer_lock);
+			if (!lock.try_lock_for(50ms))
+				return {};
+
+			auto blocks = _contextState.GetBlocks() | std::views::reverse;
+			for (auto& block : blocks)
+			{
+				if (block.is_discarded())
+					continue;
+				if (block.is_static() or ++discard_count == count)
+					break;
+			}
+		}
+		return DiscardBlocks(discard_count);
 	}
 
 	std::vector<RemovedMessage> LLMInstance::EraseLastResponse()
@@ -1582,47 +1594,96 @@ namespace fig::llm
 		if (!IsReadyAndAvailable())
 			return {};
 
-		int32_t eraseCount = 0;
+		int32_t discard_count = 0;
 		{
 			std::unique_lock lock(_stateMutex, std::defer_lock);
 			if (!lock.try_lock_for(50ms))
 				return {};
 
-			auto& blocks = _contextState.GetBlocks();
+			auto blocks = _contextState.GetBlocks() | std::views::reverse;
+			auto itBlock = std::ranges::find_if(blocks, [](auto&& b) { return b.role == Role::User and not (b.is_discarded() or b.is_static()); });
+			if (itBlock == std::ranges::end(blocks))
+				return {};
 
-			for (auto& block : blocks | std::views::reverse)
+			if (--itBlock != std::ranges::end(blocks)) // Walk back one
 			{
-				if (block.is_discarded())
-					continue;
-				if (block.role == Role::User)
-					break;
-				eraseCount++;
+				for (auto it = itBlock;; --it)
+				{
+					if (not (*it).is_discarded())
+						++discard_count;
+					if (it == std::ranges::begin(blocks))
+						break;
+				}
 			}
 		}
-		return EraseMessages(eraseCount);
+		return DiscardBlocks(discard_count);
 	}
-
+	
 	std::vector<RemovedMessage> LLMInstance::RollbackUserMessage()
 	{
 		if (!IsReadyAndAvailable())
 			return {};
-		//! @todo: Disabled
-		/*
-		std::scoped_lock lock(_stateMutex);
-	
-		auto& blocks = _contextState.GetBlocks();
-		for (int i = (int32_t)blocks.size() - 1; i >= 0; --i)
+		
+		int32_t discard_count = 0;
 		{
-			if (blocks[i].role == Role::User)
+			std::unique_lock lock(_stateMutex, std::defer_lock);
+			if (!lock.try_lock_for(50ms))
+				return {};
+
+			auto blocks = _contextState.GetBlocks() | std::views::reverse;
+
+			auto itBlock = std::ranges::find_if(blocks, [](auto&& b) { return b.role == Role::User and not (b.is_discarded() or b.is_static()); });
+			if (itBlock == std::ranges::end(blocks))
+				return {};
+
+			// Include all blocks in the same turn
+			int32_t min_turn = (*itBlock).turn;
+			for (auto itNext = itBlock + 1; itNext != std::ranges::end(blocks);)
 			{
-				RewindTime(1);
-				return impl_RemoveMessages((int32_t)blocks.size() - i);
+				if ((*itNext).turn == min_turn and not (*itNext).is_static())
+				{
+					itBlock = itNext++;
+					continue;
+				}
+				break;
 			}
-		} */
-		return {};
+
+			for (auto it = itBlock;; --it)
+			{
+				if (not (*it).is_discarded())
+					++discard_count;
+				if (it == std::ranges::begin(blocks))
+					break;
+			}
+		}
+		return DiscardBlocks(discard_count);
 	}
 
-	bool LLMInstance::PollResponse(std::vector<MessagePiece>& pieces, std::vector<RemovedMessage>& removedMessages)
+	void LLMInstance::EraseAllMessages_NoLock()
+	{
+		auto& blocks = _contextState.GetBlocks();
+
+		std::vector<RemovedMessage> removedMsgs;
+		removedMsgs.reserve(blocks.size());
+		for (auto& block : blocks | std::views::reverse)
+		{
+			if (non_empty(block.subMessageId))
+			{
+				removedMsgs.push_back(RemovedMessage {
+					block.responseId,
+					block.subMessageId,
+					block.content,
+					block.role,
+				});
+			}
+		}
+
+		for (auto& removedMsg : removedMsgs)
+			_removedMessages.push_back({ removedMsg.responseId, removedMsg.subMessageId });
+		_contextState.EraseChat();
+	}
+
+	bool LLMInstance::PollResponse(std::vector<MessagePiece>& pieces, std::vector<MessageId>& removedMessages)
 	{
 		if (!IsInitialized())
 			return false;
@@ -1694,9 +1755,9 @@ namespace fig::llm
 		return false;
 	}
 
-	std::set<fig::uuid> LLMInstance::GetActiveMessages()
+	std::set<fig::chat::MessageId> LLMInstance::GetActiveMessages() const
 	{
-		std::scoped_lock _ { _resultMutex };
+		std::scoped_lock lock { _resultMutex };
 		return _activeResponseIds; // Copy
 	}
 
@@ -1705,7 +1766,7 @@ namespace fig::llm
 		LockAndDo([&] {
 			_activeResponseIds.clear();
 			for (const auto& block : _contextState.GetBlocks())
-				_activeResponseIds.insert(block.responseId);
+				_activeResponseIds.insert({ block.responseId, block.subMessageId });
 		}, _resultMutex);
 	}
 

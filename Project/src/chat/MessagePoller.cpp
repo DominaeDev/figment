@@ -25,105 +25,88 @@ namespace fig::chat
 	{
 		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
-			std::unordered_set<size_t> modifiedMessages;
-			std::vector<size_t> removedMessages;
-
 			std::vector<MessagePiece> pieces;
-			std::vector<fig::llm::RemovedMessage> removedMsgs;
-			if (pLLM->PollResponse(pieces, removedMsgs))
+			std::vector<fig::chat::MessageId> removedMessages;
+
+			if (pLLM->PollResponse(pieces, removedMessages))
 			{
-				for (auto& removedMsg : removedMsgs)
+				for (auto& msgId : removedMessages)
 				{
-					for (size_t i = 0; i < _messages.size(); i++)
-					{
-						if (_messages[i].responseId == removedMsg.responseId)
-							removedMessages.push_back(i);
-					}
+					if (msgId.empty())
+						continue; // Not a message
+
+					NotifyObservers(ChatMessageEvent {
+						.type = ChatMessageEvent::Type::RemovedMessage,
+						.msgId = msgId,
+					});
 				}
 
 				for (auto& piece : pieces)
 				{
-					auto findMsg = _messagesById.find(piece.subMessageId);
-					if (findMsg != _messagesById.end())
+					if (piece.responseId.empty())
+						continue; // Not a message
+
+					if (auto itMsg = _messages.find(piece.subMessageId); itMsg != _messages.end())
 					{
 						// Append piece
-						auto& entry = _messages[findMsg->second];
+						auto& entry = itMsg->second;
 
 						entry.role = piece.role;
 						entry.msgType = piece.msgType;
-						entry.complete = piece.isComplete;
-						entry.allowTTS = piece.allowTTS;
-						entry.content += piece.content;
 						entry.turn = piece.turn;
 						entry.subTurn = piece.subMessageIndex;
+						entry.content += piece.content;
 
-						modifiedMessages.insert(findMsg->second);
+						NotifyObservers(ChatMessageEvent {
+							.type = ChatMessageEvent::Type::ModifiedMessage,
+							.msgId = { piece.responseId, piece.subMessageId },
+							.content = entry.content,
+							.msgPiece = piece,
+						});
+
+						if (piece.endOfMessage)
+							_messages.erase(piece.subMessageId);
 					}
-					else if (not (piece.isComplete and empty_or_whitespace(piece.content))) // Ignore (new) empty messages
+					else if (piece.endOfMessage or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
 					{
 						// New message
-						_messages.emplace_back(Message {
+						auto& entry = _messages[piece.subMessageId] = ChatMessage {
 							.responseId = piece.responseId,
 							.subMessageId = piece.subMessageId,
-							.role = piece.role,
 							.msgType = piece.msgType,
-							.content = piece.content,
-							.complete = piece.isComplete,
-							.allowTTS = piece.allowTTS,
+							.role = piece.role,
 							.turn = piece.turn,
 							.subTurn = piece.subMessageIndex,
-						});
+							.content = piece.content,
+						};
 
-						_messagesById[piece.subMessageId] = _messages.size() - 1uz;
-						modifiedMessages.insert(_messages.size() - 1uz);
-					}
-				}
-			}
-
-			if (modifiedMessages.empty() and removedMessages.empty() and removedMsgs.empty())
-				return;
-
-			// Notify observers
-			for (auto& observer : _observers)
-			{
-				if (auto& fnDelegate = observer.second.fnOnMessage)
-				{
-					for (auto index : modifiedMessages)
-					{
-						const auto& message = _messages[index];
-						fnDelegate(message);
-					}
-				}
-
-				if (auto& fnDelegate = observer.second.fnOnRemovedMessage)
-				{
-					for (const auto& message : removedMsgs)
-					{
-						fnDelegate(RemovedMessage {
-							.responseId = message.responseId,
-							.subMessageId = message.subMessageId,
+						NotifyObservers(ChatMessageEvent {
+							.type = ChatMessageEvent::Type::NewMessage,
+							.msgId = { piece.responseId, piece.subMessageId },
+							.content = entry.content,
+							.msgPiece = piece,
 						});
 					}
 				}
 			}
 
-			std::ranges::sort(removedMessages, std::ranges::greater());
-
-			for (auto index : removedMessages)
-			{
-				auto& message = _messages[index];
-				_messagesById.erase(message.subMessageId);
-				erase_at(_messages, index);
-			}
+			for (auto& id : removedMessages)
+				_messages.erase(id.subMessageId);
 		}
 	}
 
-	MessagePoller::CallbackId MessagePoller::RegisterObserver(MessageCallback onMessage, RemovedMessageCallback onRemovedMessage)
+	void MessagePoller::NotifyObservers(ChatMessageEvent&& event)
 	{
-		_observers.emplace(_nextCallbackId, Observer {
-			std::move(onMessage),
-			std::move(onRemovedMessage),
-		});
+		for (auto& observer : _observers)
+		{
+			if (auto& fnDelegate = observer.second)
+				fnDelegate(event);
+		}
+	}
+
+	MessagePoller::CallbackId MessagePoller::RegisterObserver(ChatMessageEventDelegate fnDelegate)
+	{
+		_observers.emplace(_nextCallbackId, std::move(fnDelegate));
 		return _nextCallbackId++;
 	}
 

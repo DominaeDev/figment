@@ -366,7 +366,7 @@ namespace fig::llm
 		LogLn(std::format("Removed {} tokens.", tokens_removed));
 
 		llama::ctx_defrag(_pCtx);
-		llama::ctx_update(_pCtx);
+		llama::ctx_update(_pCtx); //! @todo: Crashes here (during realloc, I think)
 
 #if _DEBUG
 		int32_t n_used_after = llama::ctx_used_cells(_pCtx);

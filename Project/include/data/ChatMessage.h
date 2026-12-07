@@ -10,11 +10,11 @@ namespace fig::data
 		fig::uuid responseId;
 		fig::uuid subMessageId;
 		fig::uuid speakerId;
+		fig::chat::MessageType msgType;
 		fig::chat::Role role;
 		int32_t turn;
 		int32_t subTurn;
 		fig::timestamp timestamp;
-		fig::chat::MessageType msgType;
 		fig::string content;
 
 		static auto XmlFields() noexcept

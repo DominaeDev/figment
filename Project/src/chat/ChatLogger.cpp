@@ -23,7 +23,10 @@ namespace fig::chat
 
 		// Hook up to message poller
 		if (auto poller = session.GetPoller())
-			_pollerId = (*poller).RegisterObserver(std::bind_front(&ChatLogger::OnMessage, this), std::bind_front(&ChatLogger::OnRemovedMessage, this));
+		{
+			(*poller).UnregisterObserver(_pollerId);
+			_pollerId = (*poller).RegisterObserver(std::bind_front(&ChatLogger::OnMessageEvent, this));
+		}
 		else
 			_pollerId = static_cast<uint32_t>(-1);
 
@@ -40,29 +43,31 @@ namespace fig::chat
 			(*poller).UnregisterObserver(_pollerId);
 	}
 
-	void ChatLogger::OnMessage(const MessagePoller::Message& piece)
+	void ChatLogger::OnMessageEvent(const ChatMessageEvent& event)
 	{
-		if (piece.complete)
+		if ((event.type == ChatMessageEvent::Type::NewMessage or event.type == ChatMessageEvent::Type::ModifiedMessage) 
+			and event.msgPiece.endOfMessage) // Store completed messages
 		{
+			auto& piece = event.msgPiece;
+
 			_log.AddMessage(ChatMessage {
-				.responseId = piece.responseId,
-				.subMessageId = piece.subMessageId,
+				.responseId = event.msgId.responseId,
+				.subMessageId = event.msgId.subMessageId,
 				.speakerId = _pSession->GetCharacterIdOf(piece.role),
+				.msgType = piece.msgType,
 				.role = piece.role,
 				.turn = piece.turn,
-				.subTurn = piece.subTurn,
+				.subTurn = piece.subMessageIndex,
 				.timestamp = now(),
-				.msgType = piece.msgType,
-				.content = fig::string { ChatFormatter::Unwrap(piece.content) },
+				.content = fig::string { ChatFormatter::Unwrap(event.content) },
 			});
 			_bModified = true;
 		}
-	}
-
-	void ChatLogger::OnRemovedMessage(const MessagePoller::RemovedMessage& removed)
-	{
-		_log.RemoveMessage(removed.subMessageId);
-		_bModified = true;
+		else if (event.type == ChatMessageEvent::Type::RemovedMessage)
+		{
+			_log.RemoveMessage({ event.msgId });
+			_bModified = true;
+		}
 	}
 
 	bool ChatLogger::Load()
@@ -92,16 +97,25 @@ namespace fig::chat
 			return false;
 
 		auto lastMessageId = GetLastMessageId();
-		if (lastMessageId == _lastSavedMessageId)
+		_bModified |= lastMessageId != _lastSavedMessageId;
+		if (not _bModified)
 			return false; // No change
 
 		// Write
+		_log.RefreshSearchIndex();
 		if (not Global::GetUserContent().UpdateAsset(_assetId, _log))
 			return false;
 
 		_lastSavedMessageId = lastMessageId;
 		_bModified = false;
 		return true;
+	}
+
+	void ChatLogger::Clear()
+	{
+		_log.ClearMessages();
+		_lastSavedMessageId = {};
+		_bModified = true;
 	}
 
 	fig::uuid ChatLogger::GetLastMessageId()

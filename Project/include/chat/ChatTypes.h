@@ -95,4 +95,34 @@ namespace fig::chat
 		std::pair { MessageType::StateReport,	"report" },
 	};
 
+	struct MessagePiece
+	{
+		fig::uuid responseId;		// response block
+		fig::uuid subMessageId;		// shared id for pieces of the same message type
+		fig::string identifier {};	// who said this?
+		fig::string content {};
+		fig::chat::Role role = fig::chat::Role::Undefined;
+		fig::chat::MessageType msgType = fig::chat::MessageType::Undefined;
+		bool endOfMessage = false;
+		bool allowTTS = false;
+		int32_t turn {};
+		int32_t subMessageIndex {};
+	};
+
+	struct RemovedMessage
+	{
+		fig::uuid responseId;
+		fig::uuid subMessageId;
+		fig::string content;
+		Role role;
+	};
+
+	struct MessageId
+	{
+		fig::uuid responseId;
+		fig::uuid subMessageId;
+
+		std::weak_ordering operator<=>(const MessageId& other) const = default;
+		constexpr bool empty() const noexcept { return responseId.empty(); };
+	};
 }

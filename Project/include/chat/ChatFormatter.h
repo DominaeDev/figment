@@ -42,5 +42,6 @@ namespace fig::chat
 		static fig::string FormatMessage(fig::string_view message, fig::string_view identifier, MessageType msgType) noexcept;
 		static std::pair<fig::string, std::vector<MessagePiece>> ProcessMessage(fig::string_view message, fig::string_view identifier) noexcept;
 		static fig::string CreateMessagePrefix(fig::string_view identifier, MessageType msgType) noexcept;
+		static std::vector<MessagePiece> UnformatMessage(fig::string_view text) noexcept;
 	};
 }

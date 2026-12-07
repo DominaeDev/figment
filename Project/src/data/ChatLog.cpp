@@ -12,19 +12,32 @@ namespace fig::data
 
 	void ChatLog::AddMessage(ChatMessage&& message) noexcept
 	{
-		_searchIndex.AddTerm(message.content);
 		_messages.emplace_back(std::move(message));
 	}
 
 	void ChatLog::AddMessage(const ChatMessage& message) noexcept
 	{
-		_searchIndex.AddTerm(message.content);
 		_messages.push_back(message);
 	}
 
-	size_t ChatLog::RemoveMessage(const fig::uuid& subMessageId) noexcept
+	size_t ChatLog::RemoveMessage(const MessageId& msgId) noexcept
 	{
-		return std::erase_if(_messages, [id = subMessageId](auto&& m) { return m.subMessageId == id; });
+		return std::erase_if(_messages, [responseId = msgId.responseId, subMessageId = msgId.subMessageId](auto&& m) { 
+			return m.subMessageId == subMessageId or m.responseId == responseId;
+		});
+	}
+
+	void ChatLog::ClearMessages() noexcept
+	{
+		_searchIndex.Clear();
+		_messages.clear();
+	}
+
+	void ChatLog::RefreshSearchIndex()
+	{
+		_searchIndex.Clear();
+		for (auto& message : _messages | std::views::reverse | std::views::take(300))
+			_searchIndex.AddTerm(message.content);
 	}
 
 	void ChatLog::AddSearchTerm(const fig::string& term) noexcept

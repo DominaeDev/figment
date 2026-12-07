@@ -154,8 +154,8 @@ namespace fig::chat
 
 	static bool cmdErase(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		int n = atoi(cmd.text.c_str());
-		auto removedMsgs = ctx.pLLM->EraseMessages(std::max(n, 1));
+		int count = atoi(cmd.text.c_str());
+		auto removedMsgs = ctx.pLLM->EraseMessages(std::max(count, 1));
 		if (removedMsgs.empty())
 			return false;
 		return true;
@@ -180,7 +180,27 @@ namespace fig::chat
 		if (removedMsgs.empty())
 			return false;
 
-		ctx.pTextBox->SetText(removedMsgs[0].content);
+		// Copy user's message
+		if (auto itUser = std::ranges::find_if(removedMsgs, [](auto&& m) { return m.role == Role::User; }); itUser != std::ranges::cend(removedMsgs))
+		{
+			if (auto subMessages = ChatFormatter::UnformatMessage((*itUser).content); non_empty(subMessages))
+			{
+				fig::string content;
+				for (size_t i = 0; i < subMessages.size(); ++i)
+				{
+					if (i > 0)
+						content += " ";
+
+					if (subMessages[i].msgType == MessageType::Dialogue)
+						content += subMessages[i].content; // as is
+					else
+						content += ChatFormatter::Wrap(subMessages[i].content, subMessages[i].msgType);
+				}
+				ctx.pTextBox->SetText(content);
+			}
+			else
+				ctx.pTextBox->SetText((*itUser).content);
+		}
 		return true;
 	}
 

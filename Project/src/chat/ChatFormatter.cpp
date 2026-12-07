@@ -42,6 +42,8 @@ namespace fig::chat
 		std::format("<{0}>", Tags::Close::Direction),
 	};
 
+	static constexpr std::array<MessageType, 5> tag_types = { MessageType::Dialogue, MessageType::Action, MessageType::Thought, MessageType::Narration, MessageType::Direction };
+
 	fig::string_list ChatFormatter::GetOpeningTags() noexcept
 	{
 		return opening_tags;
@@ -649,5 +651,54 @@ namespace fig::chat
 		else if (msgType == MessageType::Direction)
 			return std::format("<{0}>", Tags::Open::Direction);
 		return "";
+	}
+
+	static size_t ParseSubMessage(fig::string_view text, size_t position, ChatFormatter::MessagePiece& message)
+	{
+		fig::string_view remaining = text.substr(position);
+		for (size_t tagIndex = 0; tagIndex < tag_types.size(); ++tagIndex)
+		{
+			fig::string_view opening = opening_tags[tagIndex];
+			if (!remaining.starts_with(opening))
+				continue;
+
+			remaining.remove_prefix(opening.size());
+			if (opening.ends_with('"'))
+			{
+				size_t identifierEnd = remaining.find("\">");
+				if (identifierEnd == fig::string_view::npos)
+					return fig::string_view::npos;
+
+				remaining.remove_prefix(identifierEnd + 2);
+			}
+
+			fig::string_view closing = closing_tags[tagIndex];
+			size_t closePosition = remaining.find(closing);
+			if (closePosition == fig::string_view::npos)
+				return fig::string_view::npos;
+
+			message.msgType = tag_types[tagIndex];
+			message.content = ChatFormatter::Unwrap(remaining.substr(0, closePosition));
+			return text.size() - remaining.size() + closePosition + closing.size();
+		}
+		return fig::string_view::npos;
+	}
+
+	std::vector<ChatFormatter::MessagePiece> ChatFormatter::UnformatMessage(fig::string_view text) noexcept
+	{
+		std::vector<MessagePiece> messages;
+		size_t position = text.find('<');
+		while (position != fig::string_view::npos)
+		{
+			MessagePiece message;
+			if (size_t end = ParseSubMessage(text, position, message); end != fig::string_view::npos)
+			{
+				messages.push_back(std::move(message));
+				position = text.find('<', end);
+			}
+			else
+				position = text.find('<', position + 1);
+		}
+		return messages;
 	}
 }

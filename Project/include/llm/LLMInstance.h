@@ -15,28 +15,6 @@ namespace fig::llm
 {
 	class LLMStatusChannel;
 
-	struct MessagePiece
-	{
-		fig::uuid responseId;		// response block
-		fig::uuid subMessageId;		// shared id for pieces of the same message type
-		fig::string identifier {};	// who said this?
-		fig::string content {};
-		fig::chat::Role role = fig::chat::Role::Undefined;
-		fig::chat::MessageType msgType = fig::chat::MessageType::Undefined;
-		bool isComplete = false;
-		bool allowTTS = false;
-		int32_t turn {};
-		int32_t subMessageIndex {};
-	};
-
-	struct RemovedMessage
-	{
-		fig::uuid responseId;
-		fig::uuid subMessageId;
-		fig::string content;
-		fig::chat::Role role;
-	};
-
 	struct LLMChatArguments
 	{
 		std::weak_ptr<fig::chat::ChatSession> wpSession;
@@ -79,17 +57,17 @@ namespace fig::llm
 		bool PushMessage(fig::chat::Role role, const fig::string& message, fig::chat::MessageType msgType = fig::chat::MessageType::Undefined, LLMTaskFlags flags = {}, int ttl = 0);
 		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0);
 		bool Instruct(fig::string instructions);
-		std::vector<RemovedMessage> EraseMessages(int numMessages = 1);
-		std::vector<RemovedMessage> EraseLastResponse();
-		std::vector<RemovedMessage> RollbackUserMessage();
+		std::vector<fig::chat::RemovedMessage> EraseMessages(int32_t count);
+		std::vector<fig::chat::RemovedMessage> EraseLastResponse();
+		std::vector<fig::chat::RemovedMessage> RollbackUserMessage();
 
 		bool ResetChat(int seed = -1);
 		bool Reseed(uint32_t seed = 0xFFFFFFFF);
 		int32_t RewindTime(int32_t rewind_turns);
-		std::set<fig::uuid> GetActiveMessages();
+		std::set<fig::chat::MessageId> GetActiveMessages() const;
 
 		bool SetStateVariable(fig::string name, fig::string value, bool allowCreate = true);
-		bool PollResponse(std::vector<MessagePiece>& pieces, std::vector<RemovedMessage>& removedMessages);
+		bool PollResponse(std::vector<fig::chat::MessagePiece>& pieces, std::vector<fig::chat::MessageId>& removedMessages);
 
 		void DumpContext() const;
 #if _DEBUG
@@ -105,6 +83,10 @@ namespace fig::llm
 		bool PushNarration(const fig::string& message);
 		bool PushUserDialogue(const fig::string& message);
 		bool PushUserMessage(const fig::string& message); // User-facing
+		
+		std::vector<fig::chat::RemovedMessage> DiscardBlocks(int numMessages = 1);
+		void EraseAllMessages_NoLock();
+
 	public:
 		enum class GenerateFlag : int32_t
 		{
@@ -219,15 +201,15 @@ namespace fig::llm
 	private:
 		std::atomic<ReadyState> _readyState { ReadyState::Uninitialized };
 
-		std::timed_mutex _stateMutex; // Guards state variables
+		mutable std::timed_mutex _stateMutex; // Guards state variables
 		std::shared_ptr<ModelState> _modelState {};
 		std::shared_ptr<ModelCtxState> _ctxState {};
 		LLMContext _contextState;
 
-		std::mutex _resultMutex; // Guards output queue
-		std::queue<MessagePiece> _resultQueue;
-		std::vector<RemovedMessage> _removedMessages;
-		std::set<fig::uuid> _activeResponseIds;
+		mutable std::mutex _resultMutex; // Guards output queue
+		std::queue<fig::chat::MessagePiece> _resultQueue;
+		std::vector<fig::chat::MessageId> _removedMessages;
+		std::set<fig::chat::MessageId> _activeResponseIds;
 
 		std::unique_ptr<std::jthread> _workerThread;
 		std::shared_ptr<LLMStatusChannel> _pStatus;

@@ -302,7 +302,6 @@ namespace fig
 					chatLog.SaveToXml(xml);
 					LogLn(xml);
 				}
-				userMngr.SignOut();
 			}
 		}
 	}

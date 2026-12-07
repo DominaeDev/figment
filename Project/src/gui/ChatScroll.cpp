@@ -42,7 +42,7 @@ namespace fig::gui
 		if (auto pSession = wpSession.lock())
 		{
 			pSession->GetPoller()->UnregisterObserver(_observerId);
-			_observerId = pSession->GetPoller()->RegisterObserver(std::bind_front(&ChatScroll::OnMessage, this), std::bind_front(&ChatScroll::OnRemovedMessage, this));
+			_observerId = pSession->GetPoller()->RegisterObserver(std::bind_front(&ChatScroll::OnMessageEvent, this));
 
 			ClearMessages();
 
@@ -56,11 +56,10 @@ namespace fig::gui
 					auto pMessage = CreateMessage(message.speakerId, message.role, message.msgType, message.content, bShowAvatar, true);
 					pMessage->SetName(pSession->GetNameOf(message.role));
 					_messages.push_back(MessageEntry {
-						.chatId = pSession->GetIdentifierOf(message.role),
-						.role = message.role,
-						.responseId = message.responseId,
-						.subMessageId = message.subMessageId,
+						.msgId { message.responseId, message.subMessageId },
 						.msgType = message.msgType,
+						.role = message.role,
+						.chatId = pSession->GetIdentifierOf(message.role),
 						.pChatMessage = pMessage,
 					});
 				}
@@ -74,11 +73,10 @@ namespace fig::gui
 		ChatMessage* pMessage = CreateMessage({}, role, msgType, message, is_bot(role) or is_user(role), true);
 		pMessage->SetName(name);
 		_messages.push_back(MessageEntry {
-			.chatId = "dummy",
-			.role = role,
-			.responseId {},
-			.subMessageId {},
+			.msgId {},
 			.msgType = msgType,
+			.role = role,
+			.chatId = "dummy",
 			.pChatMessage = pMessage,
 		});
 	}
@@ -89,11 +87,10 @@ namespace fig::gui
 		pMessage->SetActive(false);
 		pMessage->SetColors(Color::MessageBackgroundNavy, Color::MessageForegroundNavy, Color::MessageBorderNavy);
 		_messages.push_back(MessageEntry {
-			.chatId = "dummy",
-			.role = Role::System,
-			.responseId {},
-			.subMessageId {},
+			.msgId {},
 			.msgType = MessageType::SystemMessage,
+			.role = Role::System,
+			.chatId = "dummy",
 			.pChatMessage = pMessage,
 		});
 	}
@@ -164,10 +161,9 @@ namespace fig::gui
 		}
 	}
 
-	int32_t ChatScroll::RemoveMessages(const std::vector<fig::uuid>& msgIds)
+	int32_t ChatScroll::RemoveMessages(std::span<const MessageId> messageIds)
 	{
 		int32_t removed = 0;
-		std::set<fig::uuid> removedIds;
 
 		auto fnDestroyMessage = [this](std::vector<MessageEntry>::const_iterator itWhere) {
 			const MessageEntry& entry = *itWhere;
@@ -181,15 +177,15 @@ namespace fig::gui
 
 			Global::GetAudioManager().StopSound(entry.audioId);
 
-			_messagesById.erase(entry.subMessageId);
+			_messagesById.erase(entry.msgId.subMessageId);
 			_messages.erase(itWhere);
 		};
 
-		for (auto& msgId : msgIds)
+		for (auto& msgId : messageIds)
 		{
 			for (;;)
 			{
-				if (auto itFind = std::ranges::find(_messages, msgId, [](auto&& m) { return m.responseId; }); itFind != std::ranges::end(_messages))
+				if (auto itFind = std::ranges::find_if(_messages, [responseId = msgId.responseId, subMessageId = msgId.subMessageId](auto&& m) { return m.msgId.subMessageId == subMessageId; }); itFind != std::ranges::end(_messages))
 				{
 					fnDestroyMessage(itFind);
 					++removed;
@@ -217,12 +213,12 @@ namespace fig::gui
 		GetSizer()->Clear();
 	}
 
-	std::tuple<fig::uuid, fig::uuid> ChatScroll::GetLastMessage() const
+	fig::chat::MessageId ChatScroll::GetLastMessage() const
 	{
 		if (_messages.empty())
 			return {};
 		auto& message = _messages[_messages.size() - 1];
-		return std::make_tuple(message.responseId, message.subMessageId);
+		return message.msgId;
 	}
 
 	void ChatScroll::OnUpdate(float fElapsed)
@@ -282,7 +278,7 @@ namespace fig::gui
 
 	void ChatScroll::RefreshActive()
 	{
-		std::set<fig::uuid> activeMessages;
+		std::set<MessageId> activeMessages;
 		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
 			// Check which messages are present in the context
@@ -294,101 +290,103 @@ namespace fig::gui
 			if (!message.pChatMessage)
 				continue;
 
-			bool bActive = message.responseId.empty()
-				|| activeMessages.find(message.responseId) != activeMessages.end();
+			bool bActive = message.msgId.empty()
+				or std::ranges::find_if(activeMessages, [id = message.msgId.responseId](auto&& a) { return a.responseId == id; }) != std::ranges::end(activeMessages);
 			message.pChatMessage->SetActive(bActive);
 		}
 	}
 
-	void ChatScroll::OnMessage(const MessagePoller::Message& piece)
+	void ChatScroll::OnMessageEvent(const ChatMessageEvent& event)
 	{
-		// Ignore empty messages
-		if (empty_or_whitespace(piece.content) && piece.complete)
-			return;
-
-		bool bShowAvatar = piece.subTurn <= 0 and (is_bot(piece.role) or is_user(piece.role));
-
-		if (auto pSession = _pSession.lock())
+		if (event.type == ChatMessageEvent::Type::NewMessage or event.type == ChatMessageEvent::Type::ModifiedMessage)
 		{
-			auto itMsg = _messagesById.find(piece.subMessageId);
-			if (itMsg != _messagesById.end())
-			{
-				// Append piece
-				MessageEntry* pEntry = itMsg->second;
+			auto& piece = event.msgPiece;
 
-				if (pEntry->pChatMessage != nullptr)
-				{
-					// Update bubble
-					pEntry->pChatMessage->SetMessage(piece.content, piece.complete);
-				}
-				else if (!empty_or_whitespace(piece.content))
-				{
-					// New bubble
-					(*itMsg).second->role = piece.role;
-					(*itMsg).second->msgType = piece.msgType;
-					auto characterId = pSession->GetCharacterIdOf(piece.role);
-					pEntry->pChatMessage = CreateMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
-				}
-			}
-			else
+			// Ignore empty messages
+			if (empty_or_whitespace(event.content) && piece.endOfMessage)
+				return;
+
+			bool bShowAvatar = piece.subMessageIndex <= 0 and (is_bot(piece.role) or is_user(piece.role));
+
+			if (auto pSession = _pSession.lock())
 			{
-				auto characterId = pSession->GetCharacterIdOf(piece.role);
-				auto identifier = pSession->GetIdentifierOf(piece.role);
-				fig::string text = trim(piece.content);
-				if (text.empty() || (text.length() == 1 && (text[0] == '"' || text[0] == '*' || text[0] == '['))) // Empty or scaffolding
+				auto itMsg = _messagesById.find(piece.subMessageId);
+				if (itMsg != _messagesById.end())
 				{
-					_messages.emplace_back(MessageEntry {
-						.characterId = characterId,
-						.chatId = identifier,
-						.role = piece.role,
-						.responseId = piece.responseId,
-						.subMessageId = piece.subMessageId,
-						.msgType = piece.msgType,
-						.pChatMessage = nullptr,
-					});
-					_messagesById[piece.subMessageId] = &_messages.back();
+					// Append piece
+					MessageEntry* pEntry = itMsg->second;
+
+					if (pEntry->pChatMessage != nullptr)
+					{
+						// Update bubble
+						pEntry->pChatMessage->SetMessage(event.content, piece.endOfMessage);
+					}
+					else if (!empty_or_whitespace(event.content))
+					{
+						// New bubble
+						(*itMsg).second->role = piece.role;
+						(*itMsg).second->msgType = piece.msgType;
+						auto characterId = pSession->GetCharacterIdOf(piece.role);
+						pEntry->pChatMessage = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
+					}
 				}
 				else
 				{
-					// Create new message to hold the piece
-					ChatMessage* pMessage = CreateMessage(characterId, piece.role, piece.msgType, piece.content, bShowAvatar, piece.complete);
-					_messages.emplace_back(MessageEntry {
-						.characterId = characterId,
-						.chatId = identifier,
-						.role = piece.role,
-						.responseId = piece.responseId,
-						.subMessageId = piece.subMessageId,
-						.msgType = piece.msgType,
-						.pChatMessage = pMessage,
-					});
-					_messagesById[piece.subMessageId] = &_messages.back();
-				}
-			}
-
-			if (piece.complete)
-			{
-				// Save
-				pSession->Save();
-
-				// Enqueue TTS
-				if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role))
-				{
 					auto characterId = pSession->GetCharacterIdOf(piece.role);
-					if (auto results = Global::GetTTSBackend().Speak(characterId, piece.content, piece.subMessageId))
+					auto identifier = pSession->GetIdentifierOf(piece.role);
+					fig::string text = trim(event.content);
+					if (text.empty() || (text.length() == 1 && (text[0] == '"' || text[0] == '*' || text[0] == '['))) // Empty or scaffolding
 					{
-						for (auto& result : results.value())
-							_audioResultQueue.Add(std::move(result));
+						_messages.emplace_back(MessageEntry {
+							.msgId { piece.responseId, piece.subMessageId },
+							.msgType = piece.msgType,
+							.role = piece.role,
+							.characterId = characterId,
+							.chatId = identifier,
+							.pChatMessage = nullptr,
+						});
+						_messagesById[piece.subMessageId] = &_messages.back();
+					}
+					else
+					{
+						// Create new message to hold the piece
+						ChatMessage* pMessage = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
+						_messages.emplace_back(MessageEntry {
+							.msgId { piece.responseId, piece.subMessageId },
+							.msgType = piece.msgType,
+							.role = piece.role,
+							.characterId = characterId,
+							.chatId = identifier,
+							.pChatMessage = pMessage,
+						});
+						_messagesById[piece.subMessageId] = &_messages.back();
 					}
 				}
 
-				RefreshActive();
+				if (piece.endOfMessage)
+				{
+					// Save
+					pSession->Save();
+
+					// Enqueue TTS
+					if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role))
+					{
+						auto characterId = pSession->GetCharacterIdOf(piece.role);
+						if (auto results = Global::GetTTSBackend().Speak(characterId, event.content, piece.subMessageId))
+						{
+							for (auto& result : results.value())
+								_audioResultQueue.Add(std::move(result));
+						}
+					}
+
+					RefreshActive();
+				}
 			}
 		}
-	}
-
-	void ChatScroll::OnRemovedMessage(const MessagePoller::RemovedMessage& removed)
-	{
-		RemoveMessages({ removed.responseId });
+		else if (event.type == ChatMessageEvent::Type::RemovedMessage)
+		{
+			RemoveMessages(fig::make_span(event.msgId));
+		}
 	}
 
 	void ChatScroll::OnRenderMask(fig::renderer_ptr pRenderer, fig::sdl::Texture& texture)
@@ -418,7 +416,7 @@ namespace fig::gui
 
 		if (payload.has_value())
 		{
-			if (auto itFind = std::ranges::find(_messages, payload->sourceId, [](auto&& m) { return m.subMessageId; }); itFind != std::ranges::cend(_messages))
+			if (auto itFind = std::ranges::find(_messages, payload->sourceId, [](auto&& m) { return m.msgId.subMessageId; }); itFind != std::ranges::cend(_messages))
 			{
 				itFind->audioId = Global::GetAudioManager().EnqueueSound(payload->audioData.AsBytes());
 			}

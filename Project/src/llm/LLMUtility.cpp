@@ -1123,15 +1123,15 @@ namespace fig::llm
 		fig::string sName;
 		if (is_bot(role))
 		{
-			sName = name;
-			// sName = "assistant";
+			sName = "assistant"; //!
+//			sName = name;
 		}
 		else if (is_user(role))
 			sName = "user";
 		else if (role == Role::Narrator)
 			sName = "narrator";
 		else if (role == Role::Director)
-			sName = "director";
+			sName = "system"; //"director";
 		else
 			sName = "system";
 

@@ -42,7 +42,7 @@ namespace fig::llm
 		inline bool is_temporary() const { return ttl > 0; }
 		inline bool is_persona() const { return flags.IsSet(ContextBlockFlag::Persona); }
 		inline bool is_continuation() const { return flags.IsSet(ContextBlockFlag::Contination); }
-		inline bool is_instruction() const { return flags.IsSet(ContextBlockFlag::SystemInstruction) or role == fig::chat::Role::Director or role == fig::chat::Role::System; }
+		inline bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
 
 		Sequence get_any_sequence_id() const noexcept;
 		[[nodiscard]] Sequences get_sequence_ids(int32_t n_seq_max) const noexcept;

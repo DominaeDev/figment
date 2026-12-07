@@ -24,10 +24,10 @@ namespace fig::gui
 		void AddDummyMessage(string_cref name, fig::chat::Role role, fig::chat::MessageType msgType, string_cref message);
 		void AddSystemMessage(string_cref message);
 
-		int32_t RemoveMessages(const std::vector<fig::uuid>& msgIds);
+		int32_t RemoveMessages(std::span<const fig::chat::MessageId> messageIds);
 		void ClearMessages();
 
-		std::tuple<fig::uuid, fig::uuid> GetLastMessage() const;
+		fig::chat::MessageId GetLastMessage() const;
 
 	protected:
 		void OnUpdate(float fElapsed) override;
@@ -40,8 +40,7 @@ namespace fig::gui
 		bool HandleMouseWheel(SDL_MouseWheelEvent event);
 		void RefreshActive();
 
-		void OnMessage(const fig::chat::MessagePoller::Message& msg);
-		void OnRemovedMessage(const fig::chat::MessagePoller::RemovedMessage& removed);
+		void OnMessageEvent(const fig::chat::ChatMessageEvent& event);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
 
 	private:
@@ -49,12 +48,11 @@ namespace fig::gui
 
 		struct MessageEntry
 		{
+			fig::chat::MessageId msgId;
+			fig::chat::MessageType msgType { fig::chat::MessageType::Undefined };
+			fig::chat::Role role { fig::chat::Role::Undefined };
 			fig::uuid characterId;
 			fig::string chatId;
-			fig::chat::Role role { fig::chat::Role::Undefined };
-			fig::uuid responseId;
-			fig::uuid subMessageId;
-			fig::chat::MessageType msgType { fig::chat::MessageType::Undefined };
 			ChatMessage* pChatMessage {};
 			int32_t audioId {};
 		};

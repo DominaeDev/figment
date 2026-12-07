@@ -84,8 +84,13 @@ namespace fig::gui
 		bgSizer->AddStretchSpacer();
 
 		_pTextBox->SetEnterPressedDelegate([this](fig::string_view text) {
-			EnqueueCommand(ChatCommands::Parse(fig::string { text }));
-			_pTextBox->Clear();
+			if (auto command = ChatCommands::Parse(fig::string { text }); command.command != ChatCommand::Invalid)
+			{
+				_pTextBox->Clear();
+				EnqueueCommand(command);
+			}
+			else
+				_pTextBox->Clear();
 		});
 
 		auto pTextBoxBG = _pTextBox->SetBackgroundRenderer<TexturedBorderRenderer>(Resource::TEXTBOX_BG);

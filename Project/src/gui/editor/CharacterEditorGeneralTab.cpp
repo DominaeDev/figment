@@ -487,7 +487,7 @@ namespace fig::gui
 			
 			attributesById[attribute.id].push_back(&attribute);
 		}
-
+		// Assign new ids
 		for (auto& kvp : attributesById)
 		{
 			if (kvp.second.size() > 1)
@@ -511,7 +511,7 @@ namespace fig::gui
 		for (auto& item : _items)
 		{
 			auto& attribute = item.attribute;
-			fig::string_view value = item.pControl->GetValue();
+			attribute.value = trim(item.pControl->GetValue());
 
 			_pCharacter->AddAttribute(attribute);
 		}
