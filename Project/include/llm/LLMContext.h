@@ -60,8 +60,8 @@ namespace fig::llm
 
 		ContextCursor DecodeUncached();
 
-		std::optional<int32_t> RealizeUncachedBlocks();
-		std::optional<int32_t> RemoveDiscardedBlocks();
+		std::expected<int32_t, LLMError> RealizeUncachedBlocks();
+		std::expected<int32_t, LLMError> RemoveDiscardedBlocks();
 
 		void LoadHistory(const std::vector<fig::data::ChatMessage>& history, std::weak_ptr<fig::chat::ChatSession> wpSession, int32_t reserved = 0);
 

@@ -27,7 +27,7 @@ namespace fig::llm
 	{
 		None = 0,
 		HiddenMessage	= 1 << 0,
-		ExtendMessage	= 1 << 1,
+		ExtendMessage	= 1 << 1, // Elaborate
 		AllowTTS		= 1 << 2,
 	};
 	using LLMTaskFlags = EnumFlags<LLMTaskFlag>;
@@ -198,6 +198,7 @@ namespace fig::llm
 		int32_t IncrementTurnCounter();
 		void ResetTurnCounter() { _turn_counter.store(0); }
 		void SetSeed(uint32_t seed);
+
 	private:
 		std::atomic<ReadyState> _readyState { ReadyState::Uninitialized };
 

@@ -165,7 +165,7 @@ namespace fig::llm
 		return length; // Shift
 	}
 
-	std::optional<int32_t> LLMContext::RealizeUncachedBlocks()
+	std::expected<int32_t, LLMError> LLMContext::RealizeUncachedBlocks()
 	{
 		int32_t tokens_added = 0;
 #if _DEBUG
@@ -233,7 +233,7 @@ namespace fig::llm
 
 			// Add to cache (after shift)
 			if (not DecodeSingleUncached(block))
-				continue; // Error
+				return std::unexpected(LLMError::InvalidState); // Error
 		}
 
 		if (tokens_added == 0)
@@ -278,7 +278,7 @@ namespace fig::llm
 		return r == 0;
 	}
 
-	std::optional<int32_t> LLMContext::RemoveDiscardedBlocks()
+	std::expected<int32_t, LLMError> LLMContext::RemoveDiscardedBlocks()
 	{
 		if (std::count_if(_blocks.begin(), _blocks.end(), [](const ContextBlock& block) { return block.is_discarded(); }) == 0)
 			return 0;
@@ -312,7 +312,7 @@ namespace fig::llm
 			int32_t block_attn_pos = block.attn_position;
 			int32_t block_len = toI(block.length());
 			if (not llama::ctx_remove(_pCtx, block))
-				return std::nullopt; // Error
+				return std::unexpected(LLMError::InvalidState); // Error
 
 			// Remove from mirrored cache
 			int32_t removed = cache.RemoveBlock(block);
@@ -419,17 +419,25 @@ namespace fig::llm
 		auto itFirst = std::find_if(_blocks.begin(), _blocks.end(), [](auto& block) { return !block.is_static(); });
 		assert(itFirst != _blocks.end());
 
-		int32_t total = 0;
-		auto itLast = itFirst;
-		while (itLast != _blocks.end() && total < free_tokens && itLast->is_cached())
-		{
-			total += itLast->length();
-			itLast++;
-		}
+		auto allocBlocks = std::span { itFirst, _blocks.end() };
+		auto responseChunks = allocBlocks | std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; });
 
-		assert(itFirst != itLast);
-		for (auto it = itFirst; it != itLast; ++it)
-			it->Discard();
+		int32_t total = 0;
+		for (auto chunk : responseChunks)
+		{
+			if (total >= free_tokens)
+				break;
+
+			auto& firstBlock = *std::ranges::begin(chunk);
+			if (not firstBlock.is_cached() or firstBlock.is_discarded()) // If one is cached, they all are
+				continue;
+
+			for (auto& block : chunk)
+			{
+				total += block.length();
+				block.Discard();
+			}
+		}
 
 		if (auto removed = RemoveDiscardedBlocks())
 		{
@@ -509,7 +517,7 @@ namespace fig::llm
 		{
 			for (auto it = itFirst; it != _blocks.end(); ++it)
 				it->Discard();
-			RemoveDiscardedBlocks();
+			auto discarded = RemoveDiscardedBlocks();
 			cursor_pos = GetUncachedOffset();
 			chat_begin_pos = GetChatBeginOffset();
 			token_pos = chat_begin_pos;

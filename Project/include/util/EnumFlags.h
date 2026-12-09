@@ -1,4 +1,4 @@
-// 
+﻿// 
 // MIT License
 // 
 // Helper class for bitwise flag-like operations on scoped enums.
@@ -75,6 +75,12 @@ namespace fig
 		// Toggle a single flag value.
 		constexpr void Flip(T v) noexcept { IsSet(v) ? Unset(v) : Set(v); }
 
+		// Sets multiple flag values.
+		constexpr void Set(std::initializer_list<T> vs) noexcept
+		{
+			auto v = EnumFlags(vs);
+			_flags |= v.ToRaw();
+		}
 		// Unsets multiple flag values.
 		constexpr void Unset(std::initializer_list<T> vs) noexcept
 		{

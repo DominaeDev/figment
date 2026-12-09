@@ -185,7 +185,7 @@ namespace fig::gui
 		{
 			for (;;)
 			{
-				if (auto itFind = std::ranges::find_if(_messages, [responseId = msgId.responseId, subMessageId = msgId.subMessageId](auto&& m) { return m.msgId.subMessageId == subMessageId; }); itFind != std::ranges::end(_messages))
+				if (auto itFind = std::ranges::find_if(_messages, [subMessageId = msgId.subMessageId](auto&& m) { return m.msgId.subMessageId == subMessageId; }); itFind != std::ranges::end(_messages))
 				{
 					fnDestroyMessage(itFind);
 					++removed;
@@ -291,7 +291,7 @@ namespace fig::gui
 				continue;
 
 			bool bActive = message.msgId.empty()
-				or std::ranges::find_if(activeMessages, [id = message.msgId.responseId](auto&& a) { return a.responseId == id; }) != std::ranges::end(activeMessages);
+				or std::ranges::find_if(activeMessages, [id = message.msgId.subMessageId](auto&& a) { return a.subMessageId == id; }) != std::ranges::end(activeMessages);
 			message.pChatMessage->SetActive(bActive);
 		}
 	}

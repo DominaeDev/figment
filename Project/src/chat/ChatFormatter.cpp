@@ -140,21 +140,10 @@ namespace fig::chat
 		return msgType;
 	}
 
-	fig::string& ChatFormatter::SanitizeMessage(fig::string& text)
-	{
-		size_t pos_last = text.find_last_of('<');
-		if (pos_last == fig::npos)
-			return text;
-		size_t pos_close = text.find_last_of('>');
-		if (pos_close == fig::npos || pos_close < pos_last)
-			text = text.substr(0, pos_last);
-		return text;
-	}
-
 	fig::string& ChatFormatter::CompleteMessage(fig::string& text)
 	{
 		bool bComplete;
-		auto msgType = DetectMessageType(SanitizeMessage(text), bComplete);
+		auto msgType = DetectMessageType(text, bComplete);
 		if (bComplete)
 			return text;
 
@@ -209,7 +198,7 @@ namespace fig::chat
 		{
 			message = message.substr(0, pos_end);
 			char last_char = message.back();
-			if (last_char == '*' || last_char == '"' || last_char == ']')
+			if (last_char == '*' || last_char == '"' || last_char == ']') //! @todo
 				message.pop_back(); // Trim scaffolding char
 		}
 	}
@@ -293,6 +282,27 @@ namespace fig::chat
 		if (text.length() > 4 and text[0] == '(' and text[1] == '(' and text[text.length() - 1] == ')' and text[text.length() - 2] == ')')
 			return text.substr(2, text.length() - 4);
 		return text;
+	}
+
+	fig::string ChatFormatter::Unwrap(fig::string_view text, MessageType msgType) noexcept
+	{
+		fig::string prefix, suffix;
+		switch (msgType)
+		{
+		case MessageType::Dialogue: prefix = "\""; suffix = "\""; break;
+		case MessageType::Action: prefix = "*"; suffix = "*"; break;
+		case MessageType::Narration: prefix = "["; suffix = "]"; break;
+		case MessageType::Direction: prefix = "{{"; suffix = "}}"; break;
+		case MessageType::Thought: prefix = "(("; suffix = "))"; break;
+		default:
+			return fig::string { text };
+		}
+		fig::string result { text };
+		if (non_empty(prefix) and result.starts_with(prefix))
+			result = result.substr(prefix.size());
+		if (non_empty(suffix) and result.ends_with(prefix))
+			result = result.substr(0, result.size() - suffix.size());
+		return result;
 	}
 
 	struct Span
@@ -653,6 +663,17 @@ namespace fig::chat
 		return "";
 	}
 
+	static size_t PartialClosingLength(fig::string_view text, fig::string_view closing)
+	{
+		size_t length = std::min(text.size(), closing.size() - 1);
+		for (; length > 0; --length)
+		{
+			if (text.ends_with(closing.substr(0, length)))
+				return length;
+		}
+		return 0;
+	}
+
 	static size_t ParseSubMessage(fig::string_view text, size_t position, ChatFormatter::MessagePiece& message)
 	{
 		fig::string_view remaining = text.substr(position);
@@ -674,12 +695,17 @@ namespace fig::chat
 
 			fig::string_view closing = closing_tags[tagIndex];
 			size_t closePosition = remaining.find(closing);
+			size_t contentLength = closePosition;
+			size_t consumed = closePosition + closing.size();
 			if (closePosition == fig::string_view::npos)
-				return fig::string_view::npos;
+			{
+				contentLength = remaining.size() - PartialClosingLength(remaining, closing);
+				consumed = remaining.size();
+			}
 
 			message.msgType = tag_types[tagIndex];
-			message.content = ChatFormatter::Unwrap(remaining.substr(0, closePosition));
-			return text.size() - remaining.size() + closePosition + closing.size();
+			message.content = ChatFormatter::Unwrap(remaining.substr(0, contentLength));
+			return text.size() - remaining.size() + consumed;
 		}
 		return fig::string_view::npos;
 	}
@@ -693,6 +719,7 @@ namespace fig::chat
 			MessagePiece message;
 			if (size_t end = ParseSubMessage(text, position, message); end != fig::string_view::npos)
 			{
+				message.content = Unwrap(message.content);
 				messages.push_back(std::move(message));
 				position = text.find('<', end);
 			}
@@ -700,5 +727,23 @@ namespace fig::chat
 				position = text.find('<', position + 1);
 		}
 		return messages;
+	}
+
+	fig::string& ChatFormatter::UndressMessage(fig::string& text)
+	{
+		if (text.empty())
+			return text;
+
+		size_t position = text.find('<');
+		if (position != fig::string_view::npos)
+		{
+			MessagePiece message;
+			if (size_t end = ParseSubMessage(text, position, message); end != fig::string_view::npos)
+			{
+				text = Unwrap(message.content, message.msgType);
+				return text;
+			}
+		}
+		return text;
 	}
 }

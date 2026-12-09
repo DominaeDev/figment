@@ -53,4 +53,9 @@ namespace fig::llm
 	using LLMInstancePtr = std::weak_ptr<class LLMInstance>;
 
 	enum class LLMCursor : uint32_t;
+
+	enum class LLMError {
+		NoError = 0,
+		InvalidState,
+	};
 }

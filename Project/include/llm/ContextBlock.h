@@ -34,16 +34,17 @@ namespace fig::llm
 		fig::uuid responseId;
 		fig::uuid subMessageId;
 
-		inline int32_t length() const { return (int32_t)(tokens.size()); }
-		inline bool is_static() const { return flags.IsSet(ContextBlockFlag::Static); }
-		inline bool is_cached() const { return flags.IsSet(ContextBlockFlag::Cached); }
-		inline bool is_volatile() const { return flags.IsSet(ContextBlockFlag::Volatile); }
-		inline bool is_discarded() const { return flags.IsAnySet({ ContextBlockFlag::Discard, ContextBlockFlag::Volatile }); }
-		inline bool is_temporary() const { return ttl > 0; }
-		inline bool is_persona() const { return flags.IsSet(ContextBlockFlag::Persona); }
-		inline bool is_continuation() const { return flags.IsSet(ContextBlockFlag::Contination); }
-		inline bool is_partial() const { return flags.IsSet(ContextBlockFlag::Partial); }
-		inline bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
+		constexpr int32_t length() const { return (int32_t)(tokens.size()); }
+		constexpr bool is_static() const { return flags.IsSet(ContextBlockFlag::Static); }
+		constexpr bool is_cached() const { return flags.IsSet(ContextBlockFlag::Cached); }
+		constexpr bool is_volatile() const { return flags.IsSet(ContextBlockFlag::Volatile); }
+		constexpr bool is_discarded() const { return flags.IsAnySet({ ContextBlockFlag::Discard, ContextBlockFlag::Volatile }); }
+		constexpr bool is_temporary() const { return ttl > 0; }
+		constexpr bool is_persona() const { return flags.IsSet(ContextBlockFlag::Persona); }
+		constexpr bool is_continuation() const { return flags.IsSet(ContextBlockFlag::Contination); }
+		constexpr bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
+		constexpr bool is_partial() const { return flags.IsSet(ContextBlockFlag::Partial); }
+		constexpr bool is_stub() const { return flags.IsSet(ContextBlockFlag::Partial) and subMessageId.empty(); }
 
 		Sequence get_any_sequence_id() const noexcept;
 		[[nodiscard]] Sequences get_sequence_ids(int32_t n_seq_max) const noexcept;

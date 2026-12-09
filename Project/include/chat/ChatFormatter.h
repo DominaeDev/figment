@@ -16,6 +16,7 @@ namespace fig::chat
 
 		static fig::string Wrap(fig::string_view text, MessageType msgType) noexcept;
 		static fig::string_view Unwrap(fig::string_view text) noexcept;
+		static fig::string Unwrap(fig::string_view text, MessageType msgType) noexcept;
 
 		static std::pair<fig::string_view, fig::string_view> GetMessageTags(MessageType msgType) noexcept;
 		static std::pair<fig::string, fig::string> GetTagAndName(fig::string_view text);
@@ -25,7 +26,7 @@ namespace fig::chat
 		static fig::string_list GetFormattingTags() noexcept;
 		static MessageType DetectMessageType(fig::string_view text) noexcept;
 		static MessageType DetectMessageType(fig::string_view text, bool& out_bComplete) noexcept;
-		static fig::string& SanitizeMessage(fig::string& text);
+		static fig::string& UndressMessage(fig::string& text);
 		static fig::string& CompleteMessage(fig::string& text);
 		static MessageType GetMessageTypeForTag(fig::string_view tag);
 		static void StripEndTag(fig::string& message) noexcept;
