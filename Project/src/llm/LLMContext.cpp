@@ -387,6 +387,23 @@ namespace fig::llm
 		return false;
 	}
 
+	void LLMContext::CleanUpDiscardedChunks()
+	{
+		// Remove whole chunk if all sub-message blocks are marked for discard
+		auto responseChunks = _blocks
+			| std::views::filter([](auto&& b) { return not b.is_static() and non_empty(b.responseId); })
+			| std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; });
+
+		for (auto chunk : responseChunks)
+		{
+			if (auto itFind = std::ranges::find_if(chunk, [](auto&& b) { return not (b.is_stub() or b.is_discarded()); }); itFind == std::ranges::end(chunk))
+			{
+				for (auto& block : chunk)
+					block.Discard();
+			}
+		}
+	}
+
 	void LLMContext::ClearTokensBelow(int32_t pos)
 	{
 		llama::ctx_remove(_pCtx, pos);
@@ -458,6 +475,8 @@ namespace fig::llm
 			if (block.turn + block.ttl < current_turn)
 				block.Discard();
 		}
+
+		CleanUpDiscardedChunks();
 	}
 
 	ContextCursor LLMContext::GetBlockAppendOffset() const

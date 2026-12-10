@@ -1068,8 +1068,11 @@ namespace fig::llm
 		case LLMTaskType::PushMessage:
 			r = __PushMessage(task.role, task.input, task.msgType, task.flags, task.ttl);
 			break;
+		case LLMTaskType::PushInstruction:
+			r = __Instruct(task.input, task.flags);
+			break;
 		case LLMTaskType::Instigate:
-			r = __Instigate(task.role, task.msgType, task.msgCount, prepareArgs, generateArgs);
+			r = __Instigate(task.role, task.msgType, task.msgCount, task.flags.IsSet(LLMTaskFlag::InsistDialogue), task.flags.IsSet(LLMTaskFlag::AllowNarration), prepareArgs, generateArgs);
 			break;
 		case LLMTaskType::Continue:
 			r = __Continue(task.responseId, task.subMessageId, task.flags.IsSet(LLMTaskFlag::ExtendMessage), prepareArgs, generateArgs);
@@ -1243,8 +1246,8 @@ namespace fig::llm
 			return false;
 
 		int32_t current_turn = GetCurrentTurn();
-
 		fig::uuid subMessageId = _CreateUUID();
+
 		LockAndDo([&] {
 			_resultQueue.push(MessagePiece {
 				.subMessageId = subMessageId,
@@ -1275,17 +1278,18 @@ namespace fig::llm
 		});
 	}
 
-	bool LLMInstance::Instigate(Role role, MessageType msgType, int messageCount)
+	bool LLMInstance::Instigate(Role role, MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration)
 	{
-	//	if (role == Role::Undefined)
-	//		role = Role::Bot1;
-
 		return EnqueueTask(LLMTask {
 			.type = LLMTaskType::Instigate,
 			.input = "",
 			.role = role,
 			.msgType = msgType,
-			.flags { LLMTaskFlag::HiddenMessage },
+			.flags { 
+				LLMTaskFlag::HiddenMessage, 
+				bInsistDialogue ? LLMTaskFlag::InsistDialogue : LLMTaskFlag::None,
+				bAllowNarration ? LLMTaskFlag::AllowNarration : LLMTaskFlag::None,
+			},
 			.msgCount = messageCount,
 		});
 	}
@@ -1397,7 +1401,34 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::__Instigate(Role role, MessageType msgType, int messageCount, PrepareArguments& prepareArgs, GenerateArguments& generateArgs)
+	bool LLMInstance::__Instruct(fig::string instruction, LLMTaskFlags flags)
+	{
+		if (empty_or_whitespace(instruction))
+			return false;
+
+		instruction = "[Urgent] Ignore the prior sequence of events and enact the following, then elaborate on its consequences: " + instruction;
+		instruction = ChatFormatter::FormatMessage(instruction, "", MessageType::Direction);
+
+		auto responseId = _CreateUUID();
+		int32_t turn = GetCurrentTurn();
+
+		LockAndDo([&] {
+			_contextState.AppendBlock(ContextBlock {
+				.role = Role::Director,
+				.content = instruction,
+				.flags {},
+				.sequenceSlots { SequenceSlot::Shared },
+				.turn = turn,
+				.ttl = 8,
+				.responseId = responseId,
+				.subMessageId = {},
+			});
+		}, _stateMutex);
+
+		return true;
+	}
+
+	bool LLMInstance::__Instigate(Role role, MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration, PrepareArguments& prepareArgs, GenerateArguments& generateArgs)
 	{	
 		if (role == Role::Undefined)
 			role = Role::Bot1;
@@ -1411,7 +1442,7 @@ namespace fig::llm
 		int32_t current_turn = GetCurrentTurn();
 		fig::string responder = GetIdentifierOf(role);
 
-		bool bAllowNarration = true;
+		bAllowNarration |= _next_narrator_turn < current_turn;
 
 		fig::string prependMsg;
 		switch (msgType)
@@ -1419,22 +1450,23 @@ namespace fig::llm
 		case MessageType::Dialogue:
 		case MessageType::Action:
 		case MessageType::Thought:
-		case MessageType::Direction:
 			prependMsg = ChatFormatter::CreateMessagePrefix(responder, msgType);
 			bAllowNarration = false;
 			break;
+		case MessageType::Direction:
+			prependMsg = ChatFormatter::CreateMessagePrefix(responder, msgType);
+			break;
 		case MessageType::Narration:
 			prependMsg = ChatFormatter::CreateMessagePrefix(responder, msgType);
+			bAllowNarration = true;
 			_next_narrator_turn = current_turn + _narratorCooldownDuration;
 			break;
 		}
 
-		bAllowNarration &= _next_narrator_turn < current_turn || msgType == MessageType::Narration;
-
 		generateArgs = GenerateArguments {
 			.role = role,
 			.msgType = msgType,
-			.flags { GenerateFlag::Generate, GenerateFlag::Instigation, bAllowNarration ? GenerateFlag::AllowNarrator : GenerateFlag::None },
+			.flags { GenerateFlag::Generate, GenerateFlag::Instigation, bAllowNarration ? GenerateFlag::AllowNarrator : GenerateFlag::None, bInsistDialogue ? GenerateFlag::InsistDialogue : GenerateFlag::None },
 			.maxMessages = messageCount,
 			.prepend = prependMsg,
 		};
@@ -1540,19 +1572,22 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::Instruct(fig::string instructions)
+	bool LLMInstance::Instruct(fig::string message, bool bInsistDialogue)
 	{
-		PushMessage(Role::Director, ChatFormatter::Director(instructions), MessageType::Direction, { LLMTaskFlag::HiddenMessage }, 4);
-		Instigate(Role::Undefined, MessageType::Undefined, 3);
-		return true;
-	}
+		LLMTaskFlags flags {};
+		if (bInsistDialogue)
+			flags.Set(LLMTaskFlag::InsistDialogue);
 
-	int32_t LLMInstance::RewindTime(int32_t rewind_turns)
-	{
-		int32_t turn = GetCurrentTurn();
-		turn = std::max(turn - rewind_turns, 0);
-		_turn_counter.store(turn);
-		return turn;
+		if (not EnqueueTask(LLMTask {
+			.type = LLMTaskType::PushInstruction,
+			.input = message,
+			.flags = flags,
+		}))
+		{
+			return false;
+		}
+
+		return Instigate(Role::Undefined, MessageType::Undefined, 3, bInsistDialogue, true);
 	}
 
 	std::vector<RemovedMessage> LLMInstance::DiscardBlocks(int numMessages)
@@ -1586,18 +1621,7 @@ namespace fig::llm
 				break;
 		}
 
-		// Remove whole chunk if all sub-message blocks are marked for discard
-		auto responseChunks = blocks
-			| std::views::filter([](auto&& b) { return not b.is_static() and non_empty(b.responseId); })
-			| std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; });
-		for (auto chunk : responseChunks)
-		{
-			if (auto itFind = std::ranges::find_if(chunk, [](auto&& b) { return non_empty(b.subMessageId) and not b.is_discarded(); }); itFind == std::ranges::end(chunk))
-			{
-				for (auto& block : chunk)
-					block.Discard();
-			}
-		}
+		_contextState.CleanUpDiscardedChunks();
 
 		LockAndDo([this, &removedMsgs] {
 			for (auto& removedMsg : removedMsgs)

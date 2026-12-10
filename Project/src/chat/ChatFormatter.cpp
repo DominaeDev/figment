@@ -11,7 +11,7 @@ namespace fig::chat
 			constexpr fig::const_string Action = "emote";
 			constexpr fig::const_string Thought = "thinking";
 			constexpr fig::const_string Narration = "narration";
-			constexpr fig::const_string Direction = "direction";
+			constexpr fig::const_string Direction = "director";
 		}
 
 		namespace Close
@@ -20,7 +20,7 @@ namespace fig::chat
 			constexpr fig::const_string Action = "/emote";
 			constexpr fig::const_string Thought = "/thinking";
 			constexpr fig::const_string Narration = "/narration";
-			constexpr fig::const_string Direction = "/direction";
+			constexpr fig::const_string Direction = "/director";
 		}
 		
 		constexpr fig::const_string StateReport = "change";
@@ -242,7 +242,7 @@ namespace fig::chat
 
 	fig::string ChatFormatter::Director(fig::string_view text) noexcept
 	{
-		return std::format("\\{{\\{{{}\\}}\\}}", text);
+		return std::format("{{{{{}}}}}", text);
 	}
 
 	fig::string ChatFormatter::Narration(fig::string_view text) noexcept

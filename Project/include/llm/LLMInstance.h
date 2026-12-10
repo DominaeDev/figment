@@ -29,6 +29,8 @@ namespace fig::llm
 		HiddenMessage	= 1 << 0,
 		ExtendMessage	= 1 << 1, // Elaborate
 		AllowTTS		= 1 << 2,
+		InsistDialogue	= 1 << 3,
+		AllowNarration	= 1 << 4,
 	};
 	using LLMTaskFlags = EnumFlags<LLMTaskFlag>;
 
@@ -55,15 +57,14 @@ namespace fig::llm
 		bool GreetUser();
 		bool SendMessage(fig::string message);
 		bool PushMessage(fig::chat::Role role, const fig::string& message, fig::chat::MessageType msgType = fig::chat::MessageType::Undefined, LLMTaskFlags flags = {}, int ttl = 0);
-		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0);
-		bool Instruct(fig::string instructions);
+		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0, bool bInsistDialogue = false, bool bAllowNarration = false);
+		bool Instruct(fig::string message, bool bInsistDialogue = false);
 		std::vector<fig::chat::RemovedMessage> EraseMessages(int32_t count);
 		std::vector<fig::chat::RemovedMessage> EraseLastResponse();
 		std::vector<fig::chat::RemovedMessage> RollbackUserMessage();
 
 		bool ResetChat(int seed = -1);
 		bool Reseed(uint32_t seed = 0xFFFFFFFF);
-		int32_t RewindTime(int32_t rewind_turns);
 		std::set<fig::chat::MessageId> GetActiveMessages() const;
 
 		bool SetStateVariable(fig::string name, fig::string value, bool allowCreate = true);
@@ -159,6 +160,7 @@ namespace fig::llm
 			Undefined = 0,
 			SendMessage,
 			PushMessage,
+			PushInstruction,
 			Instigate,
 			Continue,
 		};
@@ -185,7 +187,8 @@ namespace fig::llm
 		bool __ExectuteNextTask(PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __SendMessage(fig::string message, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __PushMessage(fig::chat::Role role, fig::string message, fig::chat::MessageType& msgType, LLMTaskFlags flags, int32_t ttl);
-		bool __Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
+		bool __Instruct(fig::string instruction, LLMTaskFlags flags);
+		bool __Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 
 		void Panic(InternalError error, const fig::string& message);

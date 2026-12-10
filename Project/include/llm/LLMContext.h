@@ -50,6 +50,7 @@ namespace fig::llm
 
 		void TokenizeUncached();
 		bool DiscardBlock(const ContextBlock& block);
+		void CleanUpDiscardedChunks();
 
 		void RebuildBatch();
 

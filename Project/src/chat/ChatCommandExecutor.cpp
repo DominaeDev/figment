@@ -148,7 +148,7 @@ namespace fig::chat
 	static bool cmdInstruct(ParsedChatCommand cmd, CmdCtx ctx)
 	{
 		if (!cmd.text.empty())
-			return ctx.pLLM->Instruct(cmd.text);
+			return ctx.pLLM->Instruct(cmd.text, true);
 		return false;
 	}
 
