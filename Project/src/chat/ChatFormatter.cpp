@@ -84,16 +84,23 @@ namespace fig::chat
 
 	std::pair<fig::string, fig::string> ChatFormatter::GetTagAndName(fig::string_view text)
 	{
+		size_t pos_begin = text.find('<');
+		if (pos_begin == fig::npos)
+			return {};
+		size_t pos_end = text.find('>', pos_begin);
+		if (pos_end == fig::npos)
+			pos_end = text.length();
+
 		fig::string tag;
-		size_t pos_equals = text.find('=', 1);
+		size_t pos_equals = text.find('=', pos_begin + 1);
 		if (pos_equals == fig::npos)
 		{
-			tag = trim(text.substr(1, text.length() - 2));
+			tag = trim(text.substr(pos_begin + 1, pos_end - pos_begin - 1));
 			return std::pair { tag, fig::string {} };
 		}
 
-		tag = trim(text.substr(1, pos_equals - 1));
-		fig::string name = fig::string { trim(text.substr(pos_equals + 1, text.length() - pos_equals - 2)) };
+		tag = trim(text.substr(pos_begin + 1, pos_equals - pos_begin - 1));
+		fig::string name = fig::string { trim(text.substr(pos_equals + 1, pos_end - pos_equals - 1)) };
 		replace_all_inplace(name, "\"", "");
 		return std::pair { tag, name };
 	}

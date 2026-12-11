@@ -80,7 +80,6 @@ namespace fig::llm
 
 	private:
 		void ClearResponseQueue();
-		bool PushDirection(const fig::string& message, int32_t ttl = 1);
 		bool PushNarration(const fig::string& message);
 		bool PushUserDialogue(const fig::string& message);
 		bool PushUserMessage(const fig::string& message); // User-facing
@@ -124,7 +123,7 @@ namespace fig::llm
 		struct PrepareArguments
 		{
 			fig::chat::Role responder = fig::chat::Role::Bot1;
-			bool isContinuation = false;
+			fig::uuid continuingResponseId;
 			bool progressTime = true;
 		};
 		InternalError __PrepareGeneration(PrepareArguments args);

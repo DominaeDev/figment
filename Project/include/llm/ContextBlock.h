@@ -45,6 +45,7 @@ namespace fig::llm
 		constexpr bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
 		constexpr bool is_partial() const { return flags.IsSet(ContextBlockFlag::Partial); }
 		constexpr bool is_stub() const { return flags.IsSet(ContextBlockFlag::Partial) and subMessageId.empty(); }
+		constexpr bool is_message() const { return non_empty(subMessageId) and not (is_static() or is_direction() or is_stub()); }
 
 		Sequence get_any_sequence_id() const noexcept;
 		[[nodiscard]] Sequences get_sequence_ids(int32_t n_seq_max) const noexcept;

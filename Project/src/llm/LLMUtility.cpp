@@ -1133,7 +1133,7 @@ namespace fig::llm
 		else if (role == Role::Director)
 			sName = "system"; //"director";
 		else
-			sName = "system";
+			sName = "assistant";
 
 		llama_chat_message llama_msg {
 			sName.c_str(),

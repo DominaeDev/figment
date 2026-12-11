@@ -64,8 +64,8 @@ namespace fig::chat
 							.msgPiece = piece,
 						});
 
-						if (piece.endOfMessage)
-							_messages.erase(piece.subMessageId);
+//						if (piece.endOfMessage)
+//							_messages.erase(piece.subMessageId);
 					}
 					else if (piece.endOfMessage or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
 					{

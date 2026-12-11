@@ -81,6 +81,7 @@ namespace fig::llm
 
 		std::vector<ContextBlock>& GetBlocks() noexcept { return _blocks; }
 		const std::vector<ContextBlock>& GetBlocks() const noexcept { return _blocks; }
+		std::vector<std::reference_wrapper<ContextBlock>> GetResponseChunk(const fig::uuid& responseId) noexcept;
 		ContextCache& GetCache() { return *_cache.get(); }
 		const ContextCache& GetCache() const { return *_cache.get(); }
 

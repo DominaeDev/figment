@@ -412,6 +412,7 @@ namespace fig::llm
 		// Prepare prompt
 		auto& cursor_pos = _contextState.cursor_pos;
 		auto& token_pos = _contextState.token_pos;
+		bool isContinuation = non_empty(args.continuingResponseId);
 
 		// Increment turn counter
 		int32_t current_turn = GetCurrentTurn();
@@ -420,45 +421,46 @@ namespace fig::llm
 
 		LogLn(std::format("## Turn: {}", current_turn));
 
-		// Tokenize uncached messages
-		_contextState.TokenizeUncached();
-
-		if constexpr (Disabled) // State vars
-		{
-			// Add state msg (preface)
-			if (!args.isContinuation && _options.flags.IsSet(ChatOptions::Flag::StateVariables) && !_stateVars.IsEmpty())
-			{
-				auto itState = find_last_if(blocks, [](const ContextBlock& block) { return block.role == Role::User && !block.is_static() && !block.is_cached(); });
-
-				itState = std::max(itState, blocks.size() > 1 ? std::max(blocks.end() - 2, blocks.begin()) : blocks.end());
-
-				fig::string content;
-				//= string("# Story parameters\n")
-				//+ "The following parameters track the state of the story and world.\n";
-				content += std::format("{}", _stateVars.GetList());
-				content += "\nImportant: When events demands a parameter change, end your response with a compiled list of suggested changes.";
-				content += "\nEx: <change>Param = New value</change>\n";
-				content = apply_chat_template(Role::System, "system", content);
-				auto state_tokens = llama::tokenize(_contextState.GetVocabPtr(), content, false);
-				auto it = blocks.insert(itState, ContextBlock {
-					.role = Role::System,
-					.name = "",
-					.content = content,
-					.tokens = state_tokens,
-					.flags { ContextBlockFlag::Volatile },
-					.sequenceSlots { SequenceSlot::Shared }, //! @seq
-					.responseId {},
-					.subMessageId {},
-				});
-			}
-		}
-
 		// Remove discarded blocks
+		_contextState.CleanUpDiscardedChunks();
 		if (not _contextState.RemoveDiscardedBlocks())
 		{
 			Panic(InternalError::InvalidContextError, "Context is in an invalid state.");
 			return InternalError::InvalidContextError;
 		}
+
+		// Tokenize uncached messages
+		_contextState.TokenizeUncached();
+
+/**/	if constexpr (Disabled) // State vars
+/**/	{
+/**/		// Add state msg (preface)
+/**/		if (not isContinuation && _options.flags.IsSet(ChatOptions::Flag::StateVariables) && !_stateVars.IsEmpty())
+/**/		{
+/**/			auto itState = find_last_if(blocks, [](const ContextBlock& block) { return block.role == Role::User && !block.is_static() && !block.is_cached(); });
+/**/
+/**/			itState = std::max(itState, blocks.size() > 1 ? std::max(blocks.end() - 2, blocks.begin()) : blocks.end());
+/**/
+/**/			fig::string content;
+/**/			//= string("# Story parameters\n")
+/**/			//+ "The following parameters track the state of the story and world.\n";
+/**/			content += std::format("{}", _stateVars.GetList());
+/**/			content += "\nImportant: When events demands a parameter change, end your response with a compiled list of suggested changes.";
+/**/			content += "\nEx: <change>Param = New value</change>\n";
+/**/			content = apply_chat_template(Role::System, "system", content);
+/**/			auto state_tokens = llama::tokenize(_contextState.GetVocabPtr(), content, false);
+/**/			auto it = blocks.insert(itState, ContextBlock {
+/**/				.role = Role::System,
+/**/				.name = "",
+/**/				.content = content,
+/**/				.tokens = state_tokens,
+/**/				.flags { ContextBlockFlag::Volatile },
+/**/				.sequenceSlots { SequenceSlot::Shared }, //! @seq
+/**/				.responseId {},
+/**/				.subMessageId {},
+/**/			});
+/**/		}
+/**/	}
 
 		// Decode
 		token_pos = _contextState.DecodeUncached();
@@ -484,7 +486,7 @@ namespace fig::llm
 		std::vector<Token> pre_prompt_tokens;
 
 		// Append assistant tokens
-		if (!args.isContinuation)
+		if (not isContinuation)
 		{
 			auto [prelude, _] = get_chat_template_prefix_suffix(args.responder, "assistant"); //! @name?
 			prelude = eval_text(prelude, _staging.GetContext(args.responder));
@@ -499,7 +501,19 @@ namespace fig::llm
 		_contextState.prepend_pos = token_pos + (int32_t)pre_prompt_tokens.size();
 
 		// Store response position (before assistant prelude)
-		if (!args.isContinuation)
+		if (isContinuation)
+		{
+			if (auto chunk = _contextState.GetResponseChunk(args.continuingResponseId); non_empty(chunk))
+			{
+				_contextState.response_pos = chunk.front().get().attn_position; // Beginning of continued message
+				
+				for (auto& block : chunk | std::views::reverse | std::views::take(1)) // Discard last block in chunk; replaced by generated block
+					block.get().Discard();
+			}
+			else
+				return InternalError::InvalidContextError;
+		}
+		else
 			_contextState.response_pos = token_pos;
 	
 		// Update status
@@ -659,6 +673,19 @@ namespace fig::llm
 		{
 			_contextState.Prepend(current_sequence, args.prepend);
 			partial += args.prepend;
+		}
+
+		if (isContinuation)
+		{
+			assert(non_empty(args.history));
+			for (size_t i = 0; i < args.history.size(); ++i)
+			{
+				if (i > 0)
+					subMessage += " ";
+				subMessage += args.history[i].message;
+			}
+			auto [tag, tagName] = ChatFormatter::GetTagAndName(args.history.back().message);
+			responderId = tagName;
 		}
 
 		cache.InitLogits();
@@ -987,17 +1014,35 @@ namespace fig::llm
 
 		if (generatedResponses.size() > 0)
 		{
-			if (isContinuation) //! @hmm ?
+			/*if (isContinuation) //! @hmm ?
 			{
 				auto& blocks = _contextState.GetBlocks();
-				auto& lastBlock = blocks[blocks.size() - 1];
-				lastBlock.content += response;
-				lastBlock.tokens.insert(lastBlock.tokens.end(), sampled_tokens.begin(), sampled_tokens.end());
+				auto& continuedBlock = blocks[blocks.size() - 1];
+
+				continuedBlock.content += response;
+				continuedBlock.flags.Unset(ContextBlockFlag::Contination);
+				continuedBlock.tokens.clear();
+
+				if (continuedBlock.flags.IsSet(ContextBlockFlag::Partial))
+				{
+					// Append template suffix
+					auto [_, suffix] = get_chat_template_prefix_suffix(continuedBlock.role, "");
+					blocks.push_back(ContextBlock {
+						.content = suffix,
+						.flags { ContextBlockFlag::Partial },
+						.sequenceSlots = continuedBlock.sequenceSlots,
+						.responseId = responseId,
+						.subMessageId = {},
+					});
+				}
 			}
-			else
+			else */
 			{
 				std::vector<ContextBlock> responseBlocks;
 				responseBlocks = CreateResponseBlocks(generatedResponses);
+
+				if (isContinuation and non_empty(responseBlocks) and responseBlocks.front().is_stub())
+					responseBlocks.erase(responseBlocks.begin()); // Drop prefix stub
 
 				for (auto& block : responseBlocks)
 				{
@@ -1012,32 +1057,32 @@ namespace fig::llm
 			Log("(Empty response)");
 		}
 
-		if constexpr (Disabled) // State variables
-		{
-			std::map<fig::string, fig::string> variables;
-			_stateVars.UpdateValues(stateReport, variables);
-
-			// Report state variable changes
-			if (!variables.empty() && _options.flags.IsSet(ChatOptions::Flag::ReportStateChanges))
-			{
-				fig::string varText;
-				varText.reserve(512);
-				for (auto& kvp : variables)
-					varText = varText + std::format("{} = {}\n", kvp.first, kvp.second);
-				varText = rtrim(varText);
-
-				_resultQueue.push(MessagePiece {
-					.responseId = _CreateUUID(),
-					.subMessageId = _CreateUUID(),
-					.identifier = "",
-					.content = varText,
-					.role = Role::System,
-					.msgType = MessageType::SystemMessage,
-					.endOfMessage = true,
-					.turn = current_turn,
-				});
-			}
-		}
+/**/	if constexpr (Disabled) // State variables
+/**/	{
+/**/		std::map<fig::string, fig::string> variables;
+/**/		_stateVars.UpdateValues(stateReport, variables);
+/**/
+/**/		// Report state variable changes
+/**/		if (!variables.empty() && _options.flags.IsSet(ChatOptions::Flag::ReportStateChanges))
+/**/		{
+/**/			fig::string varText;
+/**/			varText.reserve(512);
+/**/			for (auto& kvp : variables)
+/**/				varText = varText + std::format("{} = {}\n", kvp.first, kvp.second);
+/**/			varText = rtrim(varText);
+/**/
+/**/			_resultQueue.push(MessagePiece {
+/**/				.responseId = _CreateUUID(),
+/**/				.subMessageId = _CreateUUID(),
+/**/				.identifier = "",
+/**/				.content = varText,
+/**/				.role = Role::System,
+/**/				.msgType = MessageType::SystemMessage,
+/**/				.endOfMessage = true,
+/**/				.turn = current_turn,
+/**/			});
+/**/		}
+/**/	}
 
 		if constexpr (Debugging)
 			validate_kv_cache(_contextState, 0_seq, current_turn);
@@ -1225,11 +1270,6 @@ namespace fig::llm
 		});
 	}
 
-	bool LLMInstance::PushDirection(const fig::string& message, int32_t ttl)
-	{
-		return PushMessage(Role::Director, ChatFormatter::Director(message), MessageType::Direction, { LLMTaskFlag::HiddenMessage }, ttl);
-	}
-
 	bool LLMInstance::PushNarration(const fig::string& message)
 	{
 		return PushMessage(Role::Narrator, ChatFormatter::Narration(message), MessageType::Narration);
@@ -1320,7 +1360,6 @@ namespace fig::llm
 
 		prepareArgs = PrepareArguments {
 			.responder = Role::Undefined,
-			.isContinuation = false,
 			.progressTime = true,
 		};
 
@@ -1435,7 +1474,6 @@ namespace fig::llm
 
 		prepareArgs = PrepareArguments {
 			.responder = role,
-			.isContinuation = false,
 			.progressTime = true,
 		};
 
@@ -1476,47 +1514,61 @@ namespace fig::llm
 
 	bool LLMInstance::__Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs)
 	{
-		auto blocks = _contextState.GetBlocks() | std::views::reverse;
-		auto itBlock = std::ranges::find_if(blocks, [](auto&& b) { 
-			return not (b.subMessageId.empty() or b.is_stub() or b.is_static()) or b.is_direction();
-		});
-		if (itBlock == std::ranges::end(blocks))
-			return {}; // Nothingn to continue
+		auto blocks = _contextState.GetBlocks()
+			| std::views::reverse
+			| std::views::filter([](auto&& b) { return not b.is_discarded(); });
 
-		ContextBlock& currBlock = *itBlock;
-		if (currBlock.responseId != responseId)
-			return false; // Not last message
+		auto itBlock = std::ranges::find_if(blocks, [](auto&& b) { return b.is_message(); });
+		if (itBlock == std::ranges::end(blocks))
+			return false; // Nothing to continue
+
+		if ((*itBlock).responseId != responseId)
+			return false; // Not the intended message
 
 		bool bComplete;
-		auto msgType = ChatFormatter::DetectMessageType(currBlock.content, bComplete);
+		auto msgType = ChatFormatter::DetectMessageType((*itBlock).content, bComplete);
 		if (msgType == MessageType::Undefined || (bComplete && !extend))
-			return false; // Not incomplete message
+			return false; // Already completed
 
-		currBlock.Discard();
+		for (auto it = itBlock;; --it)
+		{
+			auto& block = *it;
+			block.Discard();
+			if (it == std::ranges::begin(blocks))
+				break;
+		}
 
-		ContextBlock newBlock = currBlock;
+		ContextBlock newBlock = (*itBlock); // Copy block
 		newBlock.flags.Unset({ ContextBlockFlag::Cached, ContextBlockFlag::Discard });
 		newBlock.flags.Set({ ContextBlockFlag::Contination, ContextBlockFlag::Partial });
 
 		if (extend && bComplete)
+		{
 			ChatFormatter::StripEndTag(newBlock.content);
+			newBlock.tokens.clear();
+		}
+		History history;
+		history.push_back(HistoryEntry {
+			.role = newBlock.role,
+			.message = newBlock.content,
+		});
 
-		_contextState.AppendBlock(newBlock); // Reinsert msg
-		_contextState.response_pos = _contextState.token_pos; // Beginning of continued message
+		_contextState.AppendBlock(newBlock); // Reinsert block; needed to calculate response_pos
 
 		prepareArgs = PrepareArguments {
 			.responder = newBlock.role,
-			.isContinuation = true,
+			.continuingResponseId = responseId,
 		};
 
 		generateArgs = GenerateArguments {
 			.role = newBlock.role,
-			.msgType = MessageType::Narration,
+			.msgType = msgType,
 			.flags { GenerateFlag::Generate, GenerateFlag::Continuation},
 			.maxMessages = 1,
 			.prepend {},
 			.responseId = responseId,
 			.subMessageId = subMessageId,
+			.history = std::move(history),
 		};
 
 		return true;
@@ -1542,11 +1594,17 @@ namespace fig::llm
 				switch (msg.type)
 				{
 				case Scenario::Event::Type::ChatDialogue:
+					if (not content.empty())
+					{
+						if (is_bot(role) or is_user(role))
+							PushMessage(role, ChatFormatter::Wrap(content, MessageType::Dialogue), MessageType::Dialogue);
+					}
+					break;
 				case Scenario::Event::Type::ChatAction:
 					if (not content.empty())
 					{
 						if (is_bot(role) or is_user(role))
-							PushMessage(role, ChatFormatter::Wrap(content, msgType));
+							PushMessage(role, ChatFormatter::Wrap(content, MessageType::Action), MessageType::Action);
 					}
 					break;
 				case Scenario::Event::Type::ChatNarration:
@@ -1561,7 +1619,7 @@ namespace fig::llm
 					break;
 				case Scenario::Event::Type::Instruct:
 					if (not content.empty())
-						PushDirection(content, msg.ttl);
+						Instruct(content);
 					break;
 				case Scenario::Event::Type::ShowMessage:
 					PushUserMessage(content);
@@ -1958,10 +2016,9 @@ namespace fig::llm
 				fig::string content = msg.substr(pos_begin + 1, pos_end - pos_begin - 1);
 				if (content.length() > 2)
 				{
-
-					if (content.front() == '*' && content.back() == '*')
+					if (content.front() == '*' && content.back() == '*')	//! @todo
 						content = content.substr(1, content.length() - 2);
-					else if (content.front() == '"' && content.back() == '"')
+					else if (content.front() == '"' && content.back() == '"')	//! @todo
 						content = content.substr(1, content.length() - 2);
 				}
 

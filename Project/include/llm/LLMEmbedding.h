@@ -8,7 +8,7 @@ namespace fig::llm
 {
 	struct HistoryEntry
 	{
-		fig::chat::Role role;
+		fig::chat::Role role {};
 		fig::string message;
 	};
 	using History = std::vector<HistoryEntry>;
