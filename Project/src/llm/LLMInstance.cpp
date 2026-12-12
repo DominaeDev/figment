@@ -1272,12 +1272,7 @@ namespace fig::llm
 
 	bool LLMInstance::PushNarration(const fig::string& message)
 	{
-		return PushMessage(Role::Narrator, ChatFormatter::Narration(message), MessageType::Narration);
-	}
-
-	bool LLMInstance::PushUserDialogue(const fig::string& message)
-	{
-		return PushMessage(Role::User, ChatFormatter::Dialogue(message), MessageType::Dialogue);
+		return PushMessage(Role::Narrator, MessageType::Narration, message);
 	}
 
 	bool LLMInstance::PushUserMessage(const fig::string& message)
@@ -1302,14 +1297,21 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::PushMessage(Role role, const fig::string& message, MessageType msgType, LLMTaskFlags flags, int ttl)
+	bool LLMInstance::PushMessage(Role role, MessageType msgType, fig::string_view message, LLMTaskFlags flags, int ttl)
 	{
-		if (empty_or_whitespace(message))
+		if (empty_or_whitespace(message) or msgType == MessageType::Undefined)
 			return false;
+
+		if (msgType == MessageType::SystemMessage)
+			role = Role::System;
+		else if (msgType == MessageType::Narration)
+			role = Role::Narrator;
+		else if (msgType == MessageType::Direction)
+			role = Role::Director;
 
 		return EnqueueTask(LLMTask {
 			.type = LLMTaskType::PushMessage,
-			.input = message,
+			.input = ChatFormatter::Wrap(message, msgType),
 			.role = role,
 			.msgType = msgType,
 			.flags = flags,
@@ -1334,6 +1336,27 @@ namespace fig::llm
 		});
 	}
 
+	bool LLMInstance::Instruct(fig::string message, bool bInstigate, bool bInsistDialogue)
+	{
+		LLMTaskFlags flags {};
+		if (bInsistDialogue)
+			flags.Set(LLMTaskFlag::InsistDialogue);
+
+		if (not EnqueueTask(
+			LLMTask {
+				.type = LLMTaskType::PushInstruction,
+				.input = message,
+				.flags = flags,
+			}))
+		{
+			return false;
+		}
+
+		if (bInstigate)
+			return Instigate(Role::Undefined, MessageType::Undefined, 3, bInsistDialogue, true);
+		return true;
+	}
+
 	bool LLMInstance::Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend)
 	{
 		if (!IsReadyAndAvailable())
@@ -1356,7 +1379,7 @@ namespace fig::llm
 		auto current_turn = IncrementTurnCounter();
 
 		auto msgType = MessageType::Undefined;
-		__PushMessage(Role::User, message, msgType, {}, 0);
+		__PushMessage(Role::User, message, msgType, {}, 0); //! @todo: split messages here
 
 		prepareArgs = PrepareArguments {
 			.responder = Role::Undefined,
@@ -1378,7 +1401,7 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::__PushMessage(Role role, fig::string message, MessageType& msgType, LLMTaskFlags flags, int32_t ttl)
+	bool LLMInstance::__PushMessage(Role role, fig::string_view message, MessageType& msgType, LLMTaskFlags flags, int32_t ttl)
 	{
 		if (empty_or_whitespace(message))
 			return false;
@@ -1386,12 +1409,6 @@ namespace fig::llm
 		bool bVisible = not flags.IsSet(LLMTaskFlag::HiddenMessage);
 		bool bAllowTTS = flags.IsSet(LLMTaskFlag::AllowTTS);
 
-		if (msgType == MessageType::SystemMessage)
-			role = Role::System;
-		else if (msgType == MessageType::Narration)
-			role = Role::Narrator;
-		else if (msgType == MessageType::Direction)
-			role = Role::Director;
 		fig::string identifier = GetIdentifierOf(role);
 
 		std::vector<ChatFormatter::MessagePiece> subMessages = ChatFormatter::ProcessMessage(message, identifier).second;
@@ -1415,9 +1432,8 @@ namespace fig::llm
 				block.ttl = ttl > 0 ? ttl + 1 : 0;
 				block.turn = current_turn;
 				_contextState.AppendBlock(block);
-				_activeResponseIds.insert({ block.responseId, block.subMessageId });
 
-				if (not block.is_stub())
+				if (bVisible and not block.is_stub())
 				{
 					auto& subMessage = subMessages[subMessageIndex];
 					auto subIndex = subMessageIndex++;
@@ -1433,6 +1449,7 @@ namespace fig::llm
 						.turn = current_turn,
 						.subMessageIndex = subIndex,
 					});
+					_activeResponseIds.insert({ block.responseId, block.subMessageId });
 				}
 			}
 		};
@@ -1544,7 +1561,7 @@ namespace fig::llm
 
 		if (extend && bComplete)
 		{
-			ChatFormatter::StripEndTag(newBlock.content);
+			ChatFormatter::Unwrap(newBlock.content);
 			newBlock.tokens.clear();
 		}
 		History history;
@@ -1597,14 +1614,14 @@ namespace fig::llm
 					if (not content.empty())
 					{
 						if (is_bot(role) or is_user(role))
-							PushMessage(role, ChatFormatter::Wrap(content, MessageType::Dialogue), MessageType::Dialogue);
+							PushMessage(role, MessageType::Dialogue, content);
 					}
 					break;
 				case Scenario::Event::Type::ChatAction:
 					if (not content.empty())
 					{
 						if (is_bot(role) or is_user(role))
-							PushMessage(role, ChatFormatter::Wrap(content, MessageType::Action), MessageType::Action);
+							PushMessage(role, MessageType::Action, content);
 					}
 					break;
 				case Scenario::Event::Type::ChatNarration:
@@ -1619,7 +1636,7 @@ namespace fig::llm
 					break;
 				case Scenario::Event::Type::Instruct:
 					if (not content.empty())
-						Instruct(content);
+						Instruct(content, false);
 					break;
 				case Scenario::Event::Type::ShowMessage:
 					PushUserMessage(content);
@@ -1628,24 +1645,6 @@ namespace fig::llm
 			}
 		}
 		return true;
-	}
-
-	bool LLMInstance::Instruct(fig::string message, bool bInsistDialogue)
-	{
-		LLMTaskFlags flags {};
-		if (bInsistDialogue)
-			flags.Set(LLMTaskFlag::InsistDialogue);
-
-		if (not EnqueueTask(LLMTask {
-			.type = LLMTaskType::PushInstruction,
-			.input = message,
-			.flags = flags,
-		}))
-		{
-			return false;
-		}
-
-		return Instigate(Role::Undefined, MessageType::Undefined, 3, bInsistDialogue, true);
 	}
 
 	std::vector<RemovedMessage> LLMInstance::DiscardBlocks(int numMessages)

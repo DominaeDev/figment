@@ -56,9 +56,9 @@ namespace fig::llm
 		// Tasks
 		bool GreetUser();
 		bool SendMessage(fig::string message);
-		bool PushMessage(fig::chat::Role role, const fig::string& message, fig::chat::MessageType msgType = fig::chat::MessageType::Undefined, LLMTaskFlags flags = {}, int ttl = 0);
+		bool PushMessage(fig::chat::Role role, fig::chat::MessageType msgType, fig::string_view message, LLMTaskFlags flags = {}, int ttl = 0);
 		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0, bool bInsistDialogue = false, bool bAllowNarration = false);
-		bool Instruct(fig::string message, bool bInsistDialogue = false);
+		bool Instruct(fig::string message, bool bInstigate, bool bInsistDialogue = false);
 		std::vector<fig::chat::RemovedMessage> EraseMessages(int32_t count);
 		std::vector<fig::chat::RemovedMessage> EraseLastResponse();
 		std::vector<fig::chat::RemovedMessage> RollbackUserMessage();
@@ -81,8 +81,7 @@ namespace fig::llm
 	private:
 		void ClearResponseQueue();
 		bool PushNarration(const fig::string& message);
-		bool PushUserDialogue(const fig::string& message);
-		bool PushUserMessage(const fig::string& message); // User-facing
+		bool PushUserMessage(const fig::string& message); // User-facing message
 		
 		std::vector<fig::chat::RemovedMessage> DiscardBlocks(int numMessages = 1);
 		void EraseAllMessages_NoLock();
@@ -185,7 +184,7 @@ namespace fig::llm
 		void __ProcessTaskQueue(std::stop_token stop, __GenerationCompleteCallback onComplete);
 		bool __ExectuteNextTask(PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __SendMessage(fig::string message, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
-		bool __PushMessage(fig::chat::Role role, fig::string message, fig::chat::MessageType& msgType, LLMTaskFlags flags, int32_t ttl);
+		bool __PushMessage(fig::chat::Role role, fig::string_view message, fig::chat::MessageType& msgType, LLMTaskFlags flags, int32_t ttl);
 		bool __Instruct(fig::string instruction, LLMTaskFlags flags);
 		bool __Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);

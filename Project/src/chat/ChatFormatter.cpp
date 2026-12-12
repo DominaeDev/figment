@@ -514,14 +514,14 @@ namespace fig::chat
 		size_t length = message.size();
 
 		fig::string sMessage { trim(message) };
-		for (size_t i = 0; i < opening_symbols.size(); ++i)
+		/*for (size_t i = 0; i < opening_symbols.size(); ++i)
 		{
 			if (sMessage.starts_with(opening_symbols[i]) and not sMessage.ends_with(closing_symbols[i].back()))
 			{
 				sMessage += closing_symbols[i];
 				break;
 			}
-		}
+		}*/
 
 		std::vector<Span> spans;
 		spans.reserve(64);

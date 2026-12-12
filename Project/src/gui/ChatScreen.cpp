@@ -159,9 +159,14 @@ namespace fig::gui
 
 	bool ChatScreen::OnCommand(ParsedChatCommand cmd)
 	{
+		fig::observer_ptr<const fig::chat::ChatStaging> pStaging {};
+		if (auto staging = Global::GetChatOrchestrator().GetActiveStaging())
+			pStaging = &(*staging);
+
 		return ChatCommandExecutor::Execute(cmd,
 			ChatCommandExecutor::Context {
 				.pLLM = Global::GetLLMInstance(),
+				.pStaging = pStaging,
 				.pChatFrame = this,
 			});
 	}

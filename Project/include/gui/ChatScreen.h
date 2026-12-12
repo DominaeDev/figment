@@ -31,6 +31,7 @@ namespace fig::gui
 		fig::observer_ptr<ChatBackground> GetBackground() { return _pBackground; }
 
 		void SetSession(std::shared_ptr<fig::chat::ChatSession> pSession);
+
 	protected:
 		void OnUpdate(float fElapsed) override;
 		void OnRender(fig::renderer_ptr pRenderer) override;

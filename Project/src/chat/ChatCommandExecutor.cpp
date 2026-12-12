@@ -2,6 +2,7 @@
 #include "chat/ChatSession.h"
 #include "chat/ChatCommandExecutor.h"
 #include "chat/ChatFormatter.h"
+#include "text/TextEvaluator.h"
 #include "data/Character.h"
 #include "app/AppState.h"
 #include "llm/LLMInstance.h"
@@ -10,9 +11,6 @@
 #include "gui/ChatScreen.h"
 #include "gui/ChatScroll.h"
 #include "gui/TextInput.h"
-#include <map>
-#include <cwctype>
-#include <ranges>
 
 using namespace fig::gui;
 using namespace fig::llm;
@@ -40,6 +38,7 @@ namespace fig::chat
 		fig::observer_ptr<ChatScroll> pChatScroll;
 		fig::observer_ptr<TextInput> pTextBox;
 		fig::observer_ptr<fig::llm::LLMInstance> pLLM;
+		fig::observer_ptr<const fig::chat::ChatStaging> pStaging;
 		ParsedChatCommandQueue& commandQueue;
 	};
 
@@ -106,7 +105,7 @@ namespace fig::chat
 
 	static bool cmdSystemMessage(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		return ctx.pLLM->PushMessage(Role::System, cmd.text, MessageType::SystemMessage);
+		return ctx.pLLM->PushMessage(Role::System, MessageType::SystemMessage, cmd.text);
 	}
 
 	static bool cmdInstigateDialogue(ParsedChatCommand cmd, CmdCtx ctx)
@@ -117,7 +116,7 @@ namespace fig::chat
 
 	static bool cmdParrot(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		return ctx.pLLM->PushMessage(Role::Bot1, cmd.text, MessageType::Dialogue, { LLMTaskFlag::AllowTTS }, 1);
+		return ctx.pLLM->PushMessage(Role::Bot1, MessageType::Dialogue, cmd.text, { LLMTaskFlag::AllowTTS }, 1);
 	}
 
 	static bool cmdInstigateAction(ParsedChatCommand cmd, CmdCtx ctx)
@@ -142,13 +141,13 @@ namespace fig::chat
 		if (cmd.text.empty())
 			return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
 		else
-			return ctx.pLLM->PushMessage(Role::Narrator, "[" + cmd.text + "]", MessageType::Narration);
+			return ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, cmd.text);
 	}
 
 	static bool cmdInstruct(ParsedChatCommand cmd, CmdCtx ctx)
 	{
 		if (!cmd.text.empty())
-			return ctx.pLLM->Instruct(cmd.text, true);
+			return ctx.pLLM->Instruct(cmd.text, true, true);
 		return false;
 	}
 
@@ -224,26 +223,36 @@ namespace fig::chat
 
 	static bool cmdLook(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		if (!cmd.text.empty())
+		if (ctx.pStaging)
 		{
-			ctx.pLLM->PushMessage(Role::Narrator, "[{user} takes a moment to examine " + cmd.text + ".]", MessageType::Narration, { LLMTaskFlag::HiddenMessage }, 1);
-			ctx.pLLM->PushMessage(Role::Director, "\\{\\{Describe " + cmd.text + " from {user}'s perspective and pay attention to visual details.\\}\\}", MessageType::Direction, { LLMTaskFlag::HiddenMessage }, 1);
+			auto& context = ctx.pStaging->GetContext();
+			if (!cmd.text.empty())
+			{
+				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} takes a moment to examine " + cmd.text + ".", context), { LLMTaskFlag::HiddenMessage }, 1);
+				ctx.pLLM->Instruct(eval_text("Describe " + cmd.text + " from {user}'s perspective and pay attention to visual details.", context), false);
+			}
+			else
+			{
+
+				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} takes a moment to observe their surroundings.", context), { LLMTaskFlag::HiddenMessage }, 1);
+				ctx.pLLM->Instruct(eval_text("Describe what {user} can clearly see, including points of interest, interactable objects, and anyone who is present.", context), false);
+			}
+			return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
 		}
-		else
-		{
-			ctx.pLLM->PushMessage(Role::Narrator, "[{user} takes a moment to observe their surroundings.]", MessageType::Narration, { LLMTaskFlag::HiddenMessage }, 1);
-			ctx.pLLM->PushMessage(Role::Director, "\\{\\{Describe what {user} can clearly see, including points of interest, interactable objects, and anyone who is present.\\}\\}", MessageType::Direction, { LLMTaskFlag::HiddenMessage }, 1);
-		}
-		return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
+		return false;
 	}
 
 	static bool cmdExamine(ParsedChatCommand cmd, CmdCtx ctx)
 	{
-		if (!cmd.text.empty())
+		if (ctx.pStaging)
 		{
-			ctx.pLLM->PushMessage(Role::Narrator, "[{user} examines the " + cmd.text + ".]", MessageType::Narration, { LLMTaskFlag::HiddenMessage }, 1);
-			ctx.pLLM->PushMessage(Role::Director, "\\{\\{Describe what {user} is able to find, if anything, " + cmd.text + " in minute detail.\\}\\}", MessageType::Direction, { LLMTaskFlag::HiddenMessage }, 1);
-			return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
+			auto& context = ctx.pStaging->GetContext();
+			if (!cmd.text.empty())
+			{
+				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} examines the " + cmd.text + ".", context), { LLMTaskFlag::HiddenMessage }, 1);
+				ctx.pLLM->Instruct(eval_text("Respond to {user} and describe what they're able to see, if anything, of " + cmd.text + " in careful detail.", context), false);
+				return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
+			}
 		}
 		return false;
 	}
@@ -345,6 +354,7 @@ namespace fig::chat
 				.pChatScroll = context.pChatFrame->_pChatScroll,
 				.pTextBox = context.pChatFrame->_pTextBox,
 				.pLLM = pLLM.get(),
+				.pStaging = context.pStaging,
 				.commandQueue = context.pChatFrame->_commandQueue,
 			};
 
@@ -360,6 +370,7 @@ namespace fig::chat
 				.pChatScroll = context.pChatFrame->_pChatScroll,
 				.pTextBox = context.pChatFrame->_pTextBox,
 				.pLLM = nullptr,
+				.pStaging = context.pStaging,
 				.commandQueue = context.pChatFrame->_commandQueue,
 			};
 
