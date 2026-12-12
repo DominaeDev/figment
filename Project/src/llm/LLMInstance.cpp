@@ -1111,7 +1111,7 @@ namespace fig::llm
 			r = __SendMessage(task.input, prepareArgs, generateArgs);
 			break;
 		case LLMTaskType::PushMessage:
-			r = __PushMessage(task.role, task.input, task.msgType, task.flags, task.ttl);
+			r = __PushMessage(task.role, task.msgType, task.input, task.flags, task.ttl);
 			break;
 		case LLMTaskType::PushInstruction:
 			r = __Instruct(task.input, task.flags);
@@ -1311,7 +1311,7 @@ namespace fig::llm
 
 		return EnqueueTask(LLMTask {
 			.type = LLMTaskType::PushMessage,
-			.input = ChatFormatter::Wrap(message, msgType),
+			.input { message },
 			.role = role,
 			.msgType = msgType,
 			.flags = flags,
@@ -1378,8 +1378,11 @@ namespace fig::llm
 
 		auto current_turn = IncrementTurnCounter();
 
-		auto msgType = MessageType::Undefined;
-		__PushMessage(Role::User, message, msgType, {}, 0); //! @todo: split messages here
+		auto subMessages = ChatFormatter::ProcessMessage(message)
+			| std::views::transform([](auto&& m) { return MessageWithType { m.msgType, m.content }; })
+			| std::ranges::to<std::vector>();
+
+		__PushMessages(Role::User, subMessages, {}, 0);
 
 		prepareArgs = PrepareArguments {
 			.responder = Role::Undefined,
@@ -1389,7 +1392,7 @@ namespace fig::llm
 		GenerateFlags flags { GenerateFlag::Generate };
 		if (_next_narrator_turn < current_turn)
 			flags.Set(GenerateFlag::AllowNarrator);
-		if (msgType == MessageType::Dialogue)
+		if (auto itFindDialogue = std::ranges::find(subMessages, MessageType::Dialogue, [](auto&& m) { return m.msgType; }); itFindDialogue != std::ranges::end(subMessages))
 			flags.Set(GenerateFlag::InsistDialogue);
 
 		generateArgs = GenerateArguments {
@@ -1397,25 +1400,38 @@ namespace fig::llm
 			.msgType = MessageType::Undefined,
 			.flags = flags,
 		};
+
 		generateArgs.history = GetHistory(Constants::Embedding::Depth);
 		return true;
 	}
 
-	bool LLMInstance::__PushMessage(Role role, fig::string_view message, MessageType& msgType, LLMTaskFlags flags, int32_t ttl)
+	bool LLMInstance::__PushMessage(Role role, MessageType msgType, fig::string_view message, LLMTaskFlags flags, int32_t ttl)
 	{
-		if (empty_or_whitespace(message))
-			return false;
+		std::vector<MessageWithType> messages {
+			MessageWithType {
+				.msgType { msgType },
+				.content { message },
+			},
+		};
+		return __PushMessages(role, messages, flags, ttl);
+	}
 
+	bool LLMInstance::__PushMessages(fig::chat::Role role, const std::vector<MessageWithType>& messages, LLMTaskFlags flags, int32_t ttl)
+	{
 		bool bVisible = not flags.IsSet(LLMTaskFlag::HiddenMessage);
 		bool bAllowTTS = flags.IsSet(LLMTaskFlag::AllowTTS);
 
+		auto subMessages = messages
+			| std::views::transform([](auto&& m) { 
+				return ChatFormatter::MessagePiece {
+					.msgType = m.msgType,
+					.content = m.content,
+				};
+			})
+			| std::ranges::to<std::vector>();
+		
 		fig::string identifier = GetIdentifierOf(role);
-
-		std::vector<ChatFormatter::MessagePiece> subMessages = ChatFormatter::ProcessMessage(message, identifier).second;
 		auto blocks = CreateResponseBlocks(subMessages, role, identifier);
-
-		if (non_empty(subMessages))
-			msgType = subMessages.front().msgType;
 
 		int32_t current_turn = GetCurrentTurn();
 

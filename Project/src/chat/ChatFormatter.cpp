@@ -575,6 +575,63 @@ namespace fig::chat
 		};
 	}
 
+	std::vector<ChatFormatter::MessagePiece> ChatFormatter::ProcessMessage(fig::string_view message) noexcept
+	{
+		size_t pos = 0;
+		size_t length = message.size();
+
+		fig::string sMessage { trim(message) };
+		/*for (size_t i = 0; i < opening_symbols.size(); ++i)
+		{
+			if (sMessage.starts_with(opening_symbols[i]) and not sMessage.ends_with(closing_symbols[i].back()))
+			{
+				sMessage += closing_symbols[i];
+				break;
+			}
+		}*/
+
+		std::vector<Span> spans;
+		spans.reserve(64);
+
+		mark_spans(sMessage, MessageType::Narration, Symbols::Open::Narration, Symbols::Close::Narration, spans);
+		mark_spans(sMessage, MessageType::Thought, Symbols::Open::Thought, Symbols::Close::Thought, spans);
+		mark_spans(sMessage, MessageType::Direction, Symbols::Open::Direction, Symbols::Close::Direction, spans);
+		mark_spans(sMessage, MessageType::Action, "***", "***", spans);
+		mark_spans(sMessage, MessageType::Action, "**", "**", spans);
+		mark_spans(sMessage, MessageType::Action, Symbols::Open::Action, Symbols::Close::Action, spans);
+		mark_spans(sMessage, MessageType::Dialogue, Symbols::Open::Dialogue, Symbols::Close::Dialogue, spans);
+
+		fill_gaps(sMessage, MessageType::Dialogue, spans);
+		trim_spans(sMessage, spans);
+
+		std::vector<MessagePiece> subMessages;
+		for (auto& span : spans)
+		{
+			fig::string text = sMessage.substr(span.start, span.end - span.start);
+			text = Unwrap(trim(text));
+
+			if (empty_or_whitespace(text))
+				continue;
+
+			if (span.msgType == MessageType::Dialogue) // Minor processing for correctness
+			{
+				fig::wstring uniText = from_utf8(text);
+				if (!std::iswpunct(uniText.front()) && !std::iswupper(uniText.front()))
+					uniText[0] = std::toupper(uniText[0]); // Uppercase first letter
+				if (!std::iswpunct(uniText.back()))
+					uniText.append(L"."); // Require punctuation
+				text = to_utf8(uniText);
+			}
+
+			subMessages.push_back(MessagePiece {
+				span.msgType,
+				text,
+			});
+		}
+
+		return subMessages;
+	}
+
 	static fig::string GetSignature(fig::string_view message) noexcept
 	{
 		std::vector<Span> spans;

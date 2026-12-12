@@ -184,10 +184,18 @@ namespace fig::llm
 		void __ProcessTaskQueue(std::stop_token stop, __GenerationCompleteCallback onComplete);
 		bool __ExectuteNextTask(PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __SendMessage(fig::string message, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
-		bool __PushMessage(fig::chat::Role role, fig::string_view message, fig::chat::MessageType& msgType, LLMTaskFlags flags, int32_t ttl);
 		bool __Instruct(fig::string instruction, LLMTaskFlags flags);
 		bool __Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
+		
+		struct MessageWithType
+		{
+			fig::chat::MessageType msgType;
+			fig::string content;
+		};
+
+		bool __PushMessage(fig::chat::Role role, fig::chat::MessageType msgType, fig::string_view message, LLMTaskFlags flags, int32_t ttl);
+		bool __PushMessages(fig::chat::Role role, const std::vector<MessageWithType>& messages, LLMTaskFlags flags, int32_t ttl);
 
 		void Panic(InternalError error, const fig::string& message);
 
