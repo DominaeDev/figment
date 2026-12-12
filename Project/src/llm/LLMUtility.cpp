@@ -32,7 +32,7 @@ namespace fig::llm
 		return fig::npos;
 	}
 
-	size_t find_one_of(const fig::string& text, const std::vector<fig::string>& words)
+	size_t find_one_of(const fig::string& text, std::span<const fig::string> words)
 	{
 		size_t stop_pos = fig::npos;
 
@@ -124,7 +124,7 @@ namespace fig::llm
 		}
 
 		// Look for formatting tags
-		size_t fmt_pos = find_one_of(partial, ChatFormatter::GetOpeningTags());
+		size_t fmt_pos = find_one_of(partial, make_span(ChatFormatter::GetOpeningTags()));
 		if (fmt_pos != fig::npos)
 		{
 			// Await end of tag '>', or beginning of a new tag '<' (indicating garbage from the model)

@@ -60,7 +60,7 @@ namespace fig::gui
 						.msgType = message.msgType,
 						.role = message.role,
 						.chatId = pSession->GetIdentifierOf(message.role),
-						.pChatMessage = pMessage,
+						.pControl = pMessage,
 					});
 				}
 			}
@@ -77,7 +77,7 @@ namespace fig::gui
 			.msgType = msgType,
 			.role = role,
 			.chatId = "dummy",
-			.pChatMessage = pMessage,
+			.pControl = pMessage,
 		});
 	}
 
@@ -91,7 +91,7 @@ namespace fig::gui
 			.msgType = MessageType::SystemMessage,
 			.role = Role::System,
 			.chatId = "dummy",
-			.pChatMessage = pMessage,
+			.pControl = pMessage,
 		});
 	}
 
@@ -103,7 +103,7 @@ namespace fig::gui
 			role = Role::System;
 
 		auto itLast = std::find_if(_messages.crbegin(), _messages.crend(), [](const MessageEntry& entry) {
-			return entry.pChatMessage != nullptr;
+			return entry.pControl != nullptr;
 		});
 
 		if (auto pSession = _pSession.lock())
@@ -165,19 +165,19 @@ namespace fig::gui
 	{
 		int32_t removed = 0;
 
-		auto fnDestroyMessage = [this](std::vector<MessageEntry>::const_iterator itWhere) {
-			const MessageEntry& entry = *itWhere;
+		auto fnDestroyMessage = [this](std::vector<MessageEntry>::iterator itWhere) {
+			MessageEntry& entry = *itWhere;
 
-			if (entry.pChatMessage)
+			// Destroy control
+			if (entry.pControl)
 			{
-				GetSizer()->Remove(entry.pChatMessage);
-				RemoveChild(entry.pChatMessage);
-				delete entry.pChatMessage;
+				GetSizer()->Remove(entry.pControl);
+				RemoveChild(entry.pControl);
+				delete entry.pControl;
+				entry.pControl = nullptr;
 			}
 
 			Global::GetAudioManager().StopSound(entry.audioId);
-
-			_messagesById.erase(entry.msgId.subMessageId);
 			_messages.erase(itWhere);
 		};
 
@@ -203,11 +203,11 @@ namespace fig::gui
 	{
 		for (auto& entry : _messages)
 		{
-			RemoveChild(entry.pChatMessage);
-			delete entry.pChatMessage;
+			RemoveChild(entry.pControl);
+			delete entry.pControl;
+			entry.pControl = nullptr;
 		}
 		_messages.clear();
-		_messagesById.clear();
 		_fScrollY = 0.0f;
 		_fAnimatedScroll = 0.0f;
 		GetSizer()->Clear();
@@ -287,12 +287,12 @@ namespace fig::gui
 
 		for (auto& message : _messages)
 		{
-			if (!message.pChatMessage)
+			if (!message.pControl)
 				continue;
 
 			bool bActive = message.msgId.empty()
 				or std::ranges::find_if(activeMessages, [id = message.msgId.subMessageId](auto&& a) { return a.subMessageId == id; }) != std::ranges::end(activeMessages);
-			message.pChatMessage->SetActive(bActive);
+			message.pControl->SetActive(bActive);
 		}
 	}
 
@@ -310,24 +310,24 @@ namespace fig::gui
 
 			if (auto pSession = _pSession.lock())
 			{
-				auto itMsg = _messagesById.find(piece.subMessageId);
-				if (itMsg != _messagesById.end())
+				auto messages = _messages | std::views::reverse;
+				if (auto itMsg = std::ranges::find(messages, piece.subMessageId, [](auto&& m) { return m.msgId.subMessageId; }); itMsg != std::ranges::end(messages))
 				{
 					// Append piece
-					MessageEntry* pEntry = itMsg->second;
+					MessageEntry& entry = *itMsg;
 
-					if (pEntry->pChatMessage != nullptr)
+					if (entry.pControl)
 					{
 						// Update bubble
-						pEntry->pChatMessage->SetMessage(event.content, piece.endOfMessage);
+						entry.pControl->SetMessage(event.content, piece.endOfMessage);
 					}
 					else if (!empty_or_whitespace(event.content))
 					{
 						// New bubble
-						(*itMsg).second->role = piece.role;
-						(*itMsg).second->msgType = piece.msgType;
 						auto characterId = pSession->GetCharacterIdOf(piece.role);
-						pEntry->pChatMessage = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
+						entry.pControl = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
+						entry.role = piece.role;
+						entry.msgType = piece.msgType;
 					}
 				}
 				else
@@ -343,9 +343,8 @@ namespace fig::gui
 							.role = piece.role,
 							.characterId = characterId,
 							.chatId = identifier,
-							.pChatMessage = nullptr,
+							.pControl = nullptr,
 						});
-						_messagesById[piece.subMessageId] = &_messages.back();
 					}
 					else
 					{
@@ -357,9 +356,8 @@ namespace fig::gui
 							.role = piece.role,
 							.characterId = characterId,
 							.chatId = identifier,
-							.pChatMessage = pMessage,
+							.pControl = pMessage,
 						});
-						_messagesById[piece.subMessageId] = &_messages.back();
 					}
 				}
 

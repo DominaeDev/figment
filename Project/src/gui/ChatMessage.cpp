@@ -145,41 +145,6 @@ namespace fig::gui
 		}
 	}
 
-	static void strip_ends(fig::string& text, MessageType msgType)
-	{
-		fig::string begin, end;
-		switch (msgType)
-		{
-		case MessageType::Dialogue:
-			begin = "\"";
-			end = "\"";
-			break;
-		case MessageType::Action:
-			begin = "*";
-			end = "*";
-			break;
-		case MessageType::Direction:
-			begin = "{";
-			end = "}";
-			break;
-		case MessageType::Narration:
-			begin = "[";
-			end = "]";
-			break;
-		case MessageType::Thought:
-			begin = "(";
-			end = ")";
-			break;
-		default:
-			return;
-		}
-
-		while (ends_with(text, end))
-			text = text.substr(0, text.length() - 1);
-		while (begins_with(text, begin))
-			text = text.substr(1);
-	}
-
 	void ChatMessage::SetName(string_cref name)
 	{
 		_name = name;
@@ -191,8 +156,6 @@ namespace fig::gui
 		bool bRight = (_style & Style::Right) == Style::Right;
 		bool bShowName = (_style & Style::Name) == Style::Name;
 
-		strip_ends(text, _messageType);
-
 		int32_t w, h;
 		_message = text;
 		if (_messageType == MessageType::Dialogue)
@@ -201,17 +164,11 @@ namespace fig::gui
 			if (complete)
 				text += "\u201D";
 		}
-		else if (_messageType == MessageType::Action)
+		else if (_messageType == MessageType::Action and false) // Disabled
 		{
 			text = "*" + text;
 			if (complete)
 				text += "*";
-		}
-		else if (_messageType == MessageType::Thought)
-		{
-			text = "(" + text;
-			if (complete)
-				text += ")";
 		}
 
 		_pMessageText->SetTextAndResize(trim(text), w, h);

@@ -8,7 +8,7 @@
 namespace fig::llm
 {
 	size_t string_find_partial_stop(const fig::string& str, const fig::string& stop);
-	size_t find_one_of(const fig::string& text, const std::vector<fig::string>& words);
+	size_t find_one_of(const fig::string& text, std::span<fig::string> words);
 	size_t find_stopping_strings(const fig::string& text, const std::vector<fig::string>& stop_words, const size_t last_token_size, bool is_full_stop);
 	
 	void process(fig::string& partial, fig::string str_token, bool* bWait, bool* bHalt, fig::string& stop_word);

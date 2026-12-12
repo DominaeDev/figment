@@ -677,91 +677,61 @@ namespace fig::llm
 				if (remaining_tokens <= 0)
 					break;
 
-				if constexpr (Enabled)
+				auto& first = chunk.front();
+				fig::string identifier = pSession->GetIdentifierOf(first.role);
+				fig::uuid responseId = first.responseId;
+				auto [prefix, suffix] = get_chat_template_prefix_suffix(first.role, identifier);
+
+				std::vector<ContextBlock> chunkBlocks;
+
+				// Template suffix (because it's reversed)
+				chunkBlocks.push_back(ContextBlock {
+					.content = suffix,
+					.tokens = llama::tokenize(_pVocab, suffix),
+					.flags { ContextBlockFlag::Partial },
+					.sequenceSlots { SequenceSlot::Shared }, //! @seq
+					.turn = first.turn,
+					.responseId = responseId,
+					.subMessageId = {},
+				});
+
+				for (auto& message : chunk)
 				{
-					auto& first = chunk.front();
-					fig::string identifier = pSession->GetIdentifierOf(first.role);
-					fig::uuid responseId = first.responseId;
-					auto [prefix, suffix] = get_chat_template_prefix_suffix(first.role, identifier);
+					// Messages
+					int32_t subMessageIndex = 0;
+					auto subContent = ChatFormatter::FormatMessage(message.content, identifier, message.msgType);
 
-					std::vector<ContextBlock> chunkBlocks;
-
-					// Template suffix (because it's reversed)
 					chunkBlocks.push_back(ContextBlock {
-						.content = suffix,
-						.tokens = llama::tokenize(_pVocab, suffix),
+						.role = message.role,
+						.name = identifier,
+						.content = subContent,
+						.tokens = llama::tokenize(_pVocab, subContent),
 						.flags { ContextBlockFlag::Partial },
 						.sequenceSlots { SequenceSlot::Shared }, //! @seq
 						.turn = first.turn,
 						.responseId = responseId,
-						.subMessageId = {},
+						.subMessageId = message.subMessageId,
 					});
-
-					for (auto& message : chunk)
-					{
-						// Messages
-						int32_t subMessageIndex = 0;
-						auto subContent = ChatFormatter::FormatMessage(message.content, identifier, message.msgType);
-
-						chunkBlocks.push_back(ContextBlock {
-							.role = message.role,
-							.name = identifier,
-							.content = subContent,
-							.tokens = llama::tokenize(_pVocab, subContent),
-							.flags { ContextBlockFlag::Partial },
-							.sequenceSlots { SequenceSlot::Shared }, //! @seq
-							.turn = first.turn,
-							.responseId = responseId,
-							.subMessageId = message.subMessageId,
-						});
-					}
-
-					// Template prefix
-					chunkBlocks.push_back(ContextBlock {
-						.content = prefix,
-						.tokens = llama::tokenize(_pVocab, prefix),
-						.flags { ContextBlockFlag::Partial },
-						.sequenceSlots { SequenceSlot::Shared }, //! @seq
-						.turn = first.turn,
-						.responseId = responseId,
-						.subMessageId = {},
-					});
-
-					size_t numTokens = 0uz;
-					for (auto& block : chunkBlocks)
-						numTokens += block.tokens.size();
-
-					remaining_tokens -= toI(numTokens);
-					if (remaining_tokens >= 0)
-						blocks.append_range(chunkBlocks);
-
 				}
-				else // Single message
-				{
-					auto& message = chunk.front();
 
-					fig::string identifier = pSession->GetIdentifierOf(message.role);
-					fig::string content = message.content;
-					content = ChatFormatter::FormatMessage(content, identifier, message.msgType);
-					fig::string tokenContent = apply_chat_template(message.role, identifier, content);
-					auto tokens = llama::tokenize(_pVocab, tokenContent, false);
+				// Template prefix
+				chunkBlocks.push_back(ContextBlock {
+					.content = prefix,
+					.tokens = llama::tokenize(_pVocab, prefix),
+					.flags { ContextBlockFlag::Partial },
+					.sequenceSlots { SequenceSlot::Shared }, //! @seq
+					.turn = first.turn,
+					.responseId = responseId,
+					.subMessageId = {},
+				});
 
-					remaining_tokens -= toI(tokens.size());
-					if (remaining_tokens >= 0)
-					{
-						blocks.push_back(ContextBlock {
-							.role = message.role,
-							.name = identifier,
-							.content = content,
-							.tokens = tokens,
-							.flags {}, // uncached
-							.sequenceSlots { SequenceSlot::Shared },
-							.turn = message.turn,
-							.responseId = message.responseId,
-							.subMessageId = message.subMessageId,
-						});
-					}
-				}
+				size_t numTokens = 0uz;
+				for (auto& block : chunkBlocks)
+					numTokens += block.tokens.size();
+
+				remaining_tokens -= toI(numTokens);
+				if (remaining_tokens >= 0)
+					blocks.append_range(chunkBlocks);
 			}
 
 			for (auto& block : blocks | std::views::reverse)

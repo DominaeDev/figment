@@ -1,5 +1,6 @@
 ﻿#include <pch.h>
 #include "chat/MessagePoller.h"
+#include "chat/ChatFormatter.h"
 #include "llm/LLMInstance.h"
 #include "app/AppState.h"
 
@@ -46,10 +47,13 @@ namespace fig::chat
 					if (piece.responseId.empty())
 						continue; // Not a message
 
+					ChatFormatter::UnwrapInplace(piece.content, piece.msgType);
+
 					if (auto itMsg = _messages.find(piece.subMessageId); itMsg != _messages.end())
 					{
 						// Append piece
 						auto& entry = itMsg->second;
+
 
 						entry.role = piece.role;
 						entry.msgType = piece.msgType;
@@ -64,8 +68,6 @@ namespace fig::chat
 							.msgPiece = piece,
 						});
 
-//						if (piece.endOfMessage)
-//							_messages.erase(piece.subMessageId);
 					}
 					else if (piece.endOfMessage or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
 					{

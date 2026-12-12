@@ -53,11 +53,10 @@ namespace fig::gui
 			fig::chat::Role role { fig::chat::Role::Undefined };
 			fig::uuid characterId;
 			fig::string chatId;
-			ChatMessage* pChatMessage {};
+			fig::observer_ptr<ChatMessage> pControl {};
 			int32_t audioId {};
 		};
 		std::vector<MessageEntry> _messages {};
-		std::map<fig::uuid, MessageEntry*> _messagesById {}; // Sub-message id
 
 		// Scrolling
 		fig::observer_ptr<VerticalScrollSizer> _pScrollSizer;

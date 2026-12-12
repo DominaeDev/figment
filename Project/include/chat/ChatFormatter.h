@@ -16,13 +16,14 @@ namespace fig::chat
 
 		static fig::string Wrap(fig::string_view text, MessageType msgType) noexcept;
 		static fig::string_view Unwrap(fig::string_view text) noexcept;
-		static fig::string Unwrap(fig::string_view text, MessageType msgType) noexcept;
+		static [[nodiscard]] fig::string Unwrap(fig::string_view text, MessageType msgType) noexcept;
+		static bool UnwrapInplace(fig::string& text, MessageType msgType) noexcept;
 
 		static std::pair<fig::string_view, fig::string_view> GetMessageTags(MessageType msgType) noexcept;
 		static std::pair<fig::string, fig::string> GetTagAndName(fig::string_view text);
 
-		static fig::string_list GetOpeningTags() noexcept;
-		static fig::string_list GetClosingTags() noexcept;
+		static const std::array<fig::string, 5>& GetOpeningTags() noexcept;
+		static const std::array<fig::string, 5>& GetClosingTags() noexcept;
 		static fig::string_list GetFormattingTags() noexcept;
 		static MessageType DetectMessageType(fig::string_view text) noexcept;
 		static MessageType DetectMessageType(fig::string_view text, bool& out_bComplete) noexcept;

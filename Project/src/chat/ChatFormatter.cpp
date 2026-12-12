@@ -26,7 +26,30 @@ namespace fig::chat
 		constexpr fig::const_string StateReport = "change";
 	}
 
-	static std::vector<fig::string> const opening_tags {
+	namespace Symbols
+	{
+		namespace Open
+		{
+			constexpr fig::const_string Dialogue = "\"";
+			constexpr fig::const_string Action = "*";
+			constexpr fig::const_string Thought = "((";
+			constexpr fig::const_string Narration = "[";
+			constexpr fig::const_string Direction = "{{";
+		}
+
+		namespace Close
+		{
+			constexpr fig::const_string Dialogue = "\"";
+			constexpr fig::const_string Action = "*";
+			constexpr fig::const_string Thought = "))";
+			constexpr fig::const_string Narration = "]";
+			constexpr fig::const_string Direction = "}}";
+		}
+		
+		constexpr fig::const_string StateReport = "change";
+	}
+
+	static std::array<fig::string, 5> const opening_tags {
 		std::format("<{0}=\"", Tags::Open::Dialogue),
 		std::format("<{0}=\"", Tags::Open::Action),
 		std::format("<{0}=\"", Tags::Open::Thought),
@@ -34,7 +57,7 @@ namespace fig::chat
 		std::format("<{0}>",   Tags::Open::Direction),
 	};
 
-	static std::vector<fig::string> const closing_tags {
+	static std::array<fig::string, 5> const closing_tags {
 		std::format("<{0}>", Tags::Close::Dialogue),
 		std::format("<{0}>", Tags::Close::Action),
 		std::format("<{0}>", Tags::Close::Thought),
@@ -42,14 +65,30 @@ namespace fig::chat
 		std::format("<{0}>", Tags::Close::Direction),
 	};
 
+	constexpr std::array<const fig::string_view, 5> opening_symbols {
+		Symbols::Open::Dialogue,
+		Symbols::Open::Action,
+		Symbols::Open::Thought,
+		Symbols::Open::Narration,
+		Symbols::Open::Direction,
+	};
+
+	constexpr std::array<const fig::string_view, 5> closing_symbols {
+		Symbols::Close::Dialogue,
+		Symbols::Close::Action,
+		Symbols::Close::Thought,
+		Symbols::Close::Narration,
+		Symbols::Close::Direction,
+	};
+
 	static constexpr std::array<MessageType, 5> tag_types = { MessageType::Dialogue, MessageType::Action, MessageType::Thought, MessageType::Narration, MessageType::Direction };
 
-	fig::string_list ChatFormatter::GetOpeningTags() noexcept
+	const std::array<fig::string, 5>& ChatFormatter::GetOpeningTags() noexcept
 	{
 		return opening_tags;
 	}
 
-	fig::string_list ChatFormatter::GetClosingTags() noexcept
+	const std::array<fig::string, 5>& ChatFormatter::GetClosingTags() noexcept
 	{
 		return closing_tags;
 	}
@@ -160,19 +199,19 @@ namespace fig::chat
 			text = std::format("<{1}=\"{{character}}\">{0}<{2}>", text, Tags::Open::Dialogue, Tags::Close::Dialogue);
 			break;
 		case MessageType::Dialogue:
-			text.append(std::format("\"<{0}>", Tags::Close::Dialogue));
+			text.append(std::format("{1}<{0}>", Tags::Close::Dialogue, Symbols::Close::Dialogue));
 			break;
 		case MessageType::Action:
-			text.append(std::format("*<{0}>", Tags::Close::Action));
+			text.append(std::format("{1}<{0}>", Tags::Close::Action, Symbols::Close::Action));
 			break;
 		case MessageType::Thought:
-			text.append(std::format("))<{0}>", Tags::Close::Thought));
+			text.append(std::format("{1}<{0}>", Tags::Close::Thought, Symbols::Close::Thought));
 			break;
 		case MessageType::Narration:
-			text.append(std::format("]<{0}>", Tags::Close::Narration));
+			text.append(std::format("{1}<{0}>", Tags::Close::Narration, Symbols::Close::Narration));
 			break;
 		case MessageType::Direction:
-			text.append(std::format("<{0}>", Tags::Close::Direction));
+			text.append(std::format("{1}<{0}>", Tags::Close::Direction, Symbols::Close::Direction));
 			break;
 		case MessageType::SystemMessage:
 		default:
@@ -202,11 +241,12 @@ namespace fig::chat
 	{
 		size_t pos_end = message.rfind("</", fig::npos);
 		if (pos_end != fig::npos)
-		{
 			message = message.substr(0, pos_end);
-			char last_char = message.back();
-			if (last_char == '*' || last_char == '"' || last_char == ']') //! @todo
-				message.pop_back(); // Trim scaffolding char
+		
+		for (size_t i = 0; i < closing_symbols.size(); ++i)
+		{
+			if (message.ends_with(closing_symbols[i]))
+				message = message.substr(0, message.size() - closing_symbols[i].size());
 		}
 	}
 
@@ -234,27 +274,27 @@ namespace fig::chat
 
 	fig::string ChatFormatter::Dialogue(fig::string_view text) noexcept
 	{
-		return std::format("\"{}\"", text);
+		return std::format("{1}{0}{2}", text, Symbols::Open::Dialogue, Symbols::Close::Dialogue);
 	}
 
 	fig::string ChatFormatter::Action(fig::string_view text) noexcept
 	{
-		return std::format("*{}*", text);
+		return std::format("{1}{0}{2}", text, Symbols::Open::Action, Symbols::Close::Action);
 	}
 
 	fig::string ChatFormatter::Thought(fig::string_view text) noexcept
 	{
-		return std::format("(({}))", text);
+		return std::format("{1}{0}{2}", text, Symbols::Open::Thought, Symbols::Close::Thought);
 	}
 
 	fig::string ChatFormatter::Director(fig::string_view text) noexcept
 	{
-		return std::format("{{{{{}}}}}", text);
+		return std::format("{1}{0}{2}", text, Symbols::Open::Direction, Symbols::Close::Direction);
 	}
 
 	fig::string ChatFormatter::Narration(fig::string_view text) noexcept
 	{
-		return std::format("[{}]", text);
+		return std::format("{1}{0}{2}", text, Symbols::Open::Narration, Symbols::Close::Narration);
 	}
 
 	fig::string ChatFormatter::Wrap(fig::string_view text, MessageType msgType) noexcept
@@ -278,16 +318,11 @@ namespace fig::chat
 
 	fig::string_view ChatFormatter::Unwrap(fig::string_view text) noexcept
 	{
-		if (text.length() > 2 and text.front() == '\"' and text.back() == '\"')
-			return text.substr(1, text.length() - 2);
-		if (text.length() > 2 and text.front() == '*' and text.back() == '*')
-			return text.substr(1, text.length() - 2);
-		if (text.length() > 2 and text.front() == '[' and text.back() == ']')
-			return text.substr(1, text.length() - 2);
-		if (text.length() > 4 and text[0] == '{' and text[1] == '{' and text[text.length() - 1] == '}' and text[text.length() - 2] == '}')
-			return text.substr(2, text.length() - 4);
-		if (text.length() > 4 and text[0] == '(' and text[1] == '(' and text[text.length() - 1] == ')' and text[text.length() - 2] == ')')
-			return text.substr(2, text.length() - 4);
+		for (size_t i = 0; i < opening_symbols.size(); ++i)
+		{
+			if (text.starts_with(opening_symbols[i]) and text.ends_with(closing_symbols[i]))
+				return text.substr(opening_symbols[i].size(), text.size() - (opening_symbols[i].size() + closing_symbols[i].size()));
+		}
 		return text;
 	}
 
@@ -296,11 +331,11 @@ namespace fig::chat
 		fig::string prefix, suffix;
 		switch (msgType)
 		{
-		case MessageType::Dialogue: prefix = "\""; suffix = "\""; break;
-		case MessageType::Action: prefix = "*"; suffix = "*"; break;
-		case MessageType::Narration: prefix = "["; suffix = "]"; break;
-		case MessageType::Direction: prefix = "{{"; suffix = "}}"; break;
-		case MessageType::Thought: prefix = "(("; suffix = "))"; break;
+		case MessageType::Dialogue:		prefix = Symbols::Open::Dialogue;	suffix = Symbols::Close::Dialogue; break;
+		case MessageType::Action:		prefix = Symbols::Open::Action;		suffix = Symbols::Close::Action; break;
+		case MessageType::Narration:	prefix = Symbols::Open::Narration;	suffix = Symbols::Close::Narration; break;
+		case MessageType::Direction:	prefix = Symbols::Open::Direction;	suffix = Symbols::Close::Direction; break;
+		case MessageType::Thought:		prefix = Symbols::Open::Thought;	suffix = Symbols::Close::Thought; break;
 		default:
 			return fig::string { text };
 		}
@@ -310,6 +345,34 @@ namespace fig::chat
 		if (non_empty(suffix) and result.ends_with(prefix))
 			result = result.substr(0, result.size() - suffix.size());
 		return result;
+	}
+
+	bool ChatFormatter::UnwrapInplace(fig::string& text, MessageType msgType) noexcept
+	{
+		fig::string prefix, suffix;
+		switch (msgType)
+		{
+		case MessageType::Dialogue:		prefix = Symbols::Open::Dialogue;	suffix = Symbols::Close::Dialogue; break;
+		case MessageType::Action:		prefix = Symbols::Open::Action;		suffix = Symbols::Close::Action; break;
+		case MessageType::Narration:	prefix = Symbols::Open::Narration;	suffix = Symbols::Close::Narration; break;
+		case MessageType::Direction:	prefix = Symbols::Open::Direction;	suffix = Symbols::Close::Direction; break;
+		case MessageType::Thought:		prefix = Symbols::Open::Thought;	suffix = Symbols::Close::Thought; break;
+		default:
+			return false;
+		}
+
+		bool bChanged = false;
+		if (non_empty(prefix) and text.starts_with(prefix))
+		{
+			text = text.substr(prefix.size());
+			bChanged = true;
+		}
+		if (non_empty(suffix) and text.ends_with(suffix))
+		{
+			text = text.substr(0, text.size() - suffix.size());
+			bChanged = true;
+		}
+		return bChanged;
 	}
 
 	struct Span
@@ -451,33 +514,25 @@ namespace fig::chat
 		size_t length = message.size();
 
 		fig::string sMessage { trim(message) };
-		char first = message[0];
-		char last = 0;
-		if (first == '"' || first == '*')
-			last = first;
-		else if (first == '[')
-			last = ']';
-		else if (first == '(')
-			last = ')';
-		else if (first == '{')
-			last = '}';
-		if (last != 0)
+		for (size_t i = 0; i < opening_symbols.size(); ++i)
 		{
-			size_t pos_last = sMessage.find(last, 1);
-			if (pos_last == fig::npos)
-				sMessage += last;
+			if (sMessage.starts_with(opening_symbols[i]) and not sMessage.ends_with(closing_symbols[i].back()))
+			{
+				sMessage += closing_symbols[i];
+				break;
+			}
 		}
 
 		std::vector<Span> spans;
 		spans.reserve(64);
 
-		mark_spans(sMessage, MessageType::Narration, "[", "]", spans);
-		mark_spans(sMessage, MessageType::Thought, "((", "))", spans);
-		mark_spans(sMessage, MessageType::Direction, "{{", "}}", spans);
+		mark_spans(sMessage, MessageType::Narration, Symbols::Open::Narration, Symbols::Close::Narration, spans);
+		mark_spans(sMessage, MessageType::Thought, Symbols::Open::Thought, Symbols::Close::Thought, spans);
+		mark_spans(sMessage, MessageType::Direction, Symbols::Open::Direction, Symbols::Close::Direction, spans);
 		mark_spans(sMessage, MessageType::Action, "***", "***", spans);
 		mark_spans(sMessage, MessageType::Action, "**", "**", spans);
-		mark_spans(sMessage, MessageType::Action, "*", "*", spans);
-		mark_spans(sMessage, MessageType::Dialogue, "\"", "\"", spans);
+		mark_spans(sMessage, MessageType::Action, Symbols::Open::Action, Symbols::Close::Action, spans);
+		mark_spans(sMessage, MessageType::Dialogue, Symbols::Open::Dialogue, Symbols::Close::Dialogue, spans);
 
 		fill_gaps(sMessage, MessageType::Dialogue, spans);
 		trim_spans(sMessage, spans);
@@ -525,8 +580,8 @@ namespace fig::chat
 		std::vector<Span> spans;
 		mark_spans(message, MessageType::Action, "***", "***", spans);
 		mark_spans(message, MessageType::Action, "**", "**", spans);
-		mark_spans(message, MessageType::Action, "*", "*", spans);
-		mark_spans(message, MessageType::Dialogue, "\"", "\"", spans);
+		mark_spans(message, MessageType::Action, Symbols::Open::Action, Symbols::Close::Action, spans);
+		mark_spans(message, MessageType::Dialogue, Symbols::Open::Dialogue, Symbols::Close::Dialogue, spans);
 		fill_gaps(message, MessageType::Narration, spans);
 		std::ranges::sort(spans, {}, &Span::start);
 
@@ -615,8 +670,8 @@ namespace fig::chat
 
 			mark_spans(sMessage, asteriskMsgType, "***", "***", spans);
 			mark_spans(sMessage, asteriskMsgType, "**", "**", spans);
-			mark_spans(sMessage, asteriskMsgType, "*", "*", spans);
- 			mark_spans(sMessage, quotedMsgType, "\"", "\"", spans);
+			mark_spans(sMessage, asteriskMsgType, Symbols::Open::Action, Symbols::Close::Action, spans);
+ 			mark_spans(sMessage, quotedMsgType, Symbols::Open::Dialogue, Symbols::Close::Dialogue, spans);
 			fill_gaps(sMessage, defaultMsgType, spans);
 			trim_spans(sMessage, spans);
 

@@ -441,6 +441,19 @@ namespace fig
 		return std::span { &value, 1 };
 	}
 
+	template<class T, std::size_t N>
+	constexpr std::span<T, N> make_span(std::array<T, N>& arr) noexcept
+	{
+		return arr;
+	}
+
+	template<class T, std::size_t N>
+	constexpr std::span<const T, N> make_span(const std::array<T, N>& arr) noexcept
+	{
+		return arr;
+	}
+
+
 	template <typename T>
 		requires (not std::ranges::range<T>)
 	auto make_span(const T& value)
