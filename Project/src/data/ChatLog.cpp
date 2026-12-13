@@ -27,6 +27,18 @@ namespace fig::data
 		});
 	}
 
+	bool ChatLog::EditMessage(const MessageId& msgId, fig::string_view text) noexcept
+	{
+		if (auto itFind = std::ranges::find_if(_messages, [responseId = msgId.responseId, subMessageId = msgId.subMessageId](auto&& m) {
+			return m.subMessageId == subMessageId or m.responseId == responseId;
+			}); itFind != std::ranges::end(_messages))
+		{
+			(*itFind).content = text;
+			return true;
+		}
+		return false;
+	}
+
 	void ChatLog::ClearMessages() noexcept
 	{
 		_searchIndex.Clear();

@@ -44,6 +44,7 @@ namespace fig::gui
 		bool OnCommand(fig::chat::ParsedChatCommand cmd);
 		void EnqueueCommand(fig::chat::ParsedChatCommand cmd);
 		void NextQueuedCommand();
+		void EditChatMessage(const fig::uuid& messageId);
 
 		void SetStatusBar(fig::string_view message);
 		void ShowBackgroundSettings();

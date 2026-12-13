@@ -20,7 +20,7 @@ namespace fig::audio
 
 		void Update(float fElapsed);
 
-		bool ValidateAudioData(fig::byte_span data);
+		bool ValidateAudioData(fig::byte_span data, SDL_AudioSpec& spec, uint32_t& length);
 
 	private:
 		void StopCurrentSound();

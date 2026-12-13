@@ -3,6 +3,7 @@
 #include "gui/ChatScroll.h"
 #include "gui/ChatMessageWidget.h"
 #include "gui/GUIUtility.h"
+#include "gui/Menu.h"
 #include "app/AppState.h"
 #include "chat/ChatSession.h"
 #include "llm/LLMInstance.h"
@@ -146,6 +147,7 @@ namespace fig::gui
 			pMessage->SetY(-1000); // Move off-screen
 			pMessage->SetMessage(message, bIsComplete);
 			pMessage->SetColors(session.GetColorsOf(role));
+			pMessage->SetRightClickDelegate([this, pThis = pMessage] { OnRightClickedMessage(pThis); });
 			GetSizer()->Add(pMessage, 0, SizerFlag::Expand);
 
 			return pMessage;
@@ -381,6 +383,21 @@ namespace fig::gui
 				}
 			}
 		}
+		else if (event.type == MessagePollerEvent::Type::EditedMessage)
+		{
+			auto& piece = event.msgPiece;
+
+			auto messages = _messages | std::views::reverse;
+			if (auto itMsg = std::ranges::find(messages, piece.id.subMessageId, [](auto&& m) { return m.msgId.subMessageId; }); itMsg != std::ranges::end(messages))
+			{
+				MessageEntry& entry = *itMsg;
+				if (entry.pControl)
+				{
+					// Update bubble
+					entry.pControl->SetMessage(event.content, true);
+				}
+			}
+		}
 		else if (event.type == MessagePollerEvent::Type::RemovedMessage)
 		{
 			RemoveMessages(fig::make_span(event.msgId));
@@ -422,4 +439,19 @@ namespace fig::gui
 				LogLn("Audio result discarded. Source message was removed.");
 		}
 	}
+
+	void ChatScroll::OnRightClickedMessage(fig::observer_ptr<ChatMessageWidget> pWidget)
+	{
+		size_t index = find_index(_messages, pWidget, [](auto&& m) { return m.pControl; });
+		if (index == fig::npos)
+			return;
+
+		auto& menu = CreateMenu();
+		menu.AddItem("Edit\u2026")
+			.SetDelegate([this, id = _messages[index].msgId.subMessageId] {
+				PushEvent(UserEvent::EditMessage, id);
+			});
+		menu.Show();
+	}
+
 }

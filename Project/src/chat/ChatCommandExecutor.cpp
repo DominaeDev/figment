@@ -159,6 +159,17 @@ namespace fig::chat
 		return true;
 	}
 
+	static bool cmdEditMessage(ParsedChatCommand cmd, CmdCtx ctx)
+	{
+		if (cmd.text.size() <= 36)
+			return false;
+
+		fig::uuid subMessageId = fig::uuid::from_str(cmd.text.substr(0, 36));
+		fig::string content = trim(cmd.text.substr(36));
+		ctx.pLLM->EditMessage(subMessageId, content);
+		return true;
+	}
+
 	static bool cmdRedoResponse(ParsedChatCommand cmd, CmdCtx ctx)
 	{
 		auto removedMsgs = ctx.pLLM->EraseLastResponse();
@@ -316,6 +327,7 @@ namespace fig::chat
 		{ ChatCommand::Instruct,			 	{ cmdInstruct,				{ Requirement::LLM }					} },
 		{ ChatCommand::Reset,				 	{ cmdReset,					{ Requirement::GUI }					} },
 		{ ChatCommand::Erase,			 		{ cmdErase,					{ Requirement::LLM, Requirement::GUI }	} },
+		{ ChatCommand::EditMessage,			 	{ cmdEditMessage,			{ Requirement::LLM }					} },
 		{ ChatCommand::RollbackUserMessage,	 	{ cmdRollbackUserMessage,	{ Requirement::LLM, Requirement::GUI }	} },
 		{ ChatCommand::RedoResponse,		 	{ cmdRedoResponse,			{ Requirement::LLM, Requirement::GUI }	} },
 		{ ChatCommand::Reseed,				 	{ cmdReseed,				{ Requirement::LLM }					} },

@@ -10,6 +10,7 @@ namespace fig::chat
 		{
 			NewMessage,
 			ModifiedMessage,
+			EditedMessage,
 			RemovedMessage,
 		} type;
 

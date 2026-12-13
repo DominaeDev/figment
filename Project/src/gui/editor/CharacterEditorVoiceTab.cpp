@@ -450,7 +450,9 @@ namespace fig::gui
 			if (auto data = ReadFile(filename); data.has_value() and non_empty(*data))
 			{
 				// Check format
-				if (Global::GetAudioManager().ValidateAudioData(*data))
+				SDL_AudioSpec spec;
+				uint32_t audioLength;
+				if (Global::GetAudioManager().ValidateAudioData(*data, spec, audioLength))
 				{
 					_loadedAudioData = AudioData::FromBytes(std::move(*data));
 

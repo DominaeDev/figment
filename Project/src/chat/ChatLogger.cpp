@@ -63,6 +63,11 @@ namespace fig::chat
 			});
 			_bModified = true;
 		}
+		else if (event.type == MessagePollerEvent::Type::EditedMessage)
+		{
+			_log.EditMessage(event.msgId, event.content);
+			_bModified = true;
+		}
 		else if (event.type == MessagePollerEvent::Type::RemovedMessage)
 		{
 			_log.RemoveMessage({ event.msgId });

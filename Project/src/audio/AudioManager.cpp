@@ -180,7 +180,7 @@ namespace fig::audio
 		}) > 0uz;
 	}
 
-	bool AudioManager::ValidateAudioData(fig::byte_span data)
+	bool AudioManager::ValidateAudioData(fig::byte_span data, SDL_AudioSpec& spec, uint32_t& length)
 	{
 		if (SDL_IOStream* io = SDL_IOFromConstMem(data.data(), data.size()))
 		{
@@ -188,6 +188,8 @@ namespace fig::audio
 			if (not SDL_LoadWAV_IO(io, true, &clip.spec, &clip.audioData, &clip.audioLength))
 				return false; // Error
 
+			spec = clip.spec;
+			length = clip.audioLength;
 			return clip.spec.format != SDL_AUDIO_UNKNOWN;
 		}
 		return false;

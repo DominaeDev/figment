@@ -6,7 +6,7 @@ namespace fig::gui
 {
 	enum class UserEvent : uint32_t
 	{
-		/* UI events*/
+		// UI, Navigation
 		PushCursor,
 		PopCursor,
 		MenuOpened,
@@ -27,25 +27,28 @@ namespace fig::gui
 		ResumeLastChatWith,
 		TabNavigationForward,
 		TabNavigationBackward,
-		ChangeAssetFolder,
 
+		// Assets
+		ChangeAssetFolder,
 		CreateCharacter,
 		ImportCharacter,
 		AddedCharacter,
 		EditCharacter,
 		DeletedCharacter,
-
 		CreateStory,
 		EditStory,
 		CreateWorld,
 		EditWorld,
 		CreateUserPersona,
 		EditUserPersona,
-
 		EditCharacterStory,
 		EditUserSettings,
 		DuplicateAsset,
 
+		// Chat
+		EditMessage,
+
+		// Debugging
 		DebugCharacter,
 		DebugChat,
 

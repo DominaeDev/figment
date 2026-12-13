@@ -20,6 +20,7 @@
 #include "chat/ChatSession.h"
 #include "chat/ChatCommands.h"
 #include "chat/ChatCommandExecutor.h"
+#include "chat/ChatFormatter.h"
 #include "user/UserManager.h"
 #include "io/AssetManager.h"
 #include "io/Serialization.h"
@@ -258,8 +259,8 @@ namespace fig::gui
 				case SDLK_F9:
 					if (event.modifiers.None)
 					{
-						auto [responseId, subMessageId] = _pChatScroll->GetLastMessage();
-						if (!pLLM->Continue(responseId, subMessageId, true))
+						auto messageId = _pChatScroll->GetLastMessage();
+						if (!pLLM->Continue(messageId.responseId, true))
 							pLLM->Instigate(Role::Undefined, MessageType::Undefined); // Can't continue: Pass
 						return true;
 					}
@@ -366,9 +367,9 @@ namespace fig::gui
 			if (_pVariableList)
 				_pVariableList->SetVisible(false);
 			queue_clear(_commandQueue);
-#if ENABLE_AUTO_CHAT
+			#if ENABLE_AUTO_CHAT
 			_bAutoChat = false;
-#endif
+			#endif
 			return EventResult::Continue;
 		}
 		else if (IsUserEvent(event, UserEvent::LLMGenerationComplete))
@@ -394,6 +395,13 @@ namespace fig::gui
 		else if (IsUserEvent(event, UserEvent::ChatSessionEnded))
 		{
 			Global::GetAudioManager().StopAllSounds();
+		}
+		else if (IsUserEvent(event, UserEvent::EditMessage))
+		{
+			if (auto messageId = GetEventUUID(event); non_empty(messageId))
+			{
+				EditChatMessage(messageId);
+			}
 		}
 
 		return Screen::OnEvent(event);
@@ -444,6 +452,17 @@ namespace fig::gui
 			_pBackground->SetAbsolutePosition(0, 0);
 			_pBackground->SetSize(GetOwnerFrame()->GetSize());
 			_pBackground->SetBoundingRect(_pMainArea->GetRect());
+		}
+	}
+
+	void ChatScreen::EditChatMessage(const fig::uuid& messageId)
+	{
+		if (auto pSession = Global::GetChatOrchestrator().GetActiveSession())
+		{
+			if (auto message = pSession->GetMessageById(messageId))
+			{
+				_pTextBox->SetText(std::format("/edit {} {}", (fig::string)(*message).id.subMessageId, (*message).content));
+			}
 		}
 	}
 }

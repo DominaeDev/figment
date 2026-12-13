@@ -16,6 +16,7 @@ namespace fig::data
 		void AddMessage(ChatLogMessage&& message) noexcept;
 		void AddMessage(const ChatLogMessage& message) noexcept;
 		size_t RemoveMessage(const fig::chat::MessageId& msgId) noexcept;
+		bool EditMessage(const fig::chat::MessageId& msgId, fig::string_view text) noexcept;
 		void ClearMessages() noexcept;
 
 		const std::vector<ChatLogMessage>& GetMessages() const noexcept { return _messages; }

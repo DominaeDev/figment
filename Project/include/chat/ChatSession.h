@@ -34,6 +34,7 @@ namespace fig::chat
 
 		fig::optional_ref<MessagePoller> GetPoller() noexcept;
 		fig::optional_cref<ChatLogger> GetLogger() const;
+		std::optional<Message> GetMessageById(const fig::uuid& subMessageId) const noexcept;
 		std::vector<Message> GetRecentMessages(size_t maxMessages = 100uz) const noexcept;
 		const ChatOptions& GetOptions() const noexcept { return _options; }
 

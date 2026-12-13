@@ -126,6 +126,28 @@ namespace fig::chat
 		return fig::nullref;
 	}
 
+	std::optional<Message> ChatSession::GetMessageById(const fig::uuid& subMessageId) const noexcept
+	{
+		auto& log = _logger->GetLog().GetMessages();
+		
+		for (int32_t i = toI(log.size()) - 1; i >= 0; --i)
+		{
+			if (log[i].subMessageId == subMessageId)
+			{
+				auto& msg = log[i];
+				return fig::chat::Message {
+					.id { msg.responseId, msg.subMessageId },
+					.msgType = msg.msgType,
+					.role = msg.role,
+					.content = msg.content,
+					.turn = msg.turn,
+					.subTurn = msg.subTurn,
+				};
+			}
+		}
+		return std::nullopt;
+	}
+
 	std::vector<Message> ChatSession::GetRecentMessages(size_t maxMessages) const noexcept
 	{
 		auto& log = _logger->GetLog().GetMessages();

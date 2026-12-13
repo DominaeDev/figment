@@ -50,7 +50,7 @@ namespace fig::llm
 		bool IsReadyAndAvailable() const;
 		bool IsGenerating() const;
 
-		bool Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend);
+		bool Continue(fig::uuid responseId, bool extend);
 		bool Halt();
 
 		// Tasks
@@ -62,13 +62,14 @@ namespace fig::llm
 		std::vector<fig::chat::Message> EraseMessages(int32_t count);
 		std::vector<fig::chat::Message> EraseLastResponse();
 		std::vector<fig::chat::Message> RollbackUserMessage();
+		bool EditMessage(const fig::uuid& subMessageId, fig::string_view text);
 
 		bool ResetChat(int seed = -1);
 		bool Reseed(uint32_t seed = 0xFFFFFFFF);
 		std::set<fig::chat::MessageId> GetActiveMessages() const;
 
 		bool SetStateVariable(fig::string name, fig::string value, bool allowCreate = true);
-		bool PollResponse(std::vector<fig::chat::MessagePiece>& pieces, std::vector<fig::chat::MessageId>& removedMessages);
+		bool PollResponse(std::vector<fig::chat::MessagePiece>& pieces, std::vector<fig::chat::MessagePiece>& editedMessages, std::vector<fig::chat::MessageId>& removedMessages);
 
 		void DumpContext() const;
 #if _DEBUG
@@ -212,6 +213,7 @@ namespace fig::llm
 
 		mutable std::mutex _resultMutex; // Guards output queue
 		std::queue<fig::chat::MessagePiece> _resultQueue;
+		std::queue<fig::chat::MessagePiece> _editedMessages;
 		std::vector<fig::chat::MessageId> _removedMessages;
 		std::set<fig::chat::MessageId> _activeResponseIds;
 

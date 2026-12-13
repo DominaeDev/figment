@@ -1328,7 +1328,7 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend)
+	bool LLMInstance::Continue(fig::uuid responseId, bool extend)
 	{
 		if (!IsReadyAndAvailable())
 			return false;
@@ -1336,7 +1336,6 @@ namespace fig::llm
 		return EnqueueTask(LLMTask {
 			.type = LLMTaskType::Continue,
 			.responseId = responseId,
-			.subMessageId = subMessageId,
 			.flags { LLMTaskFlag::ExtendMessage },
 			.msgCount = 1,
 		});
@@ -1758,6 +1757,80 @@ namespace fig::llm
 		return DiscardBlocks(discard_count);
 	}
 
+	bool LLMInstance::EditMessage(const fig::uuid& subMessageId, fig::string_view text)
+	{
+		if (!IsReadyAndAvailable())
+			return false;
+		{
+			std::scoped_lock lock(_stateMutex, _resultMutex);
+
+			auto& blocks = _contextState.GetBlocks();
+
+			size_t block_idx = find_index(blocks, [id = subMessageId](auto&& b) { return not (b.is_discarded() or b.is_static()) and b.id.subMessageId == id; });
+			if (block_idx == fig::npos)
+				return false;
+			auto& oldBlock = blocks[block_idx];
+
+			fig::string content = ChatFormatter::FormatMessage(text, oldBlock.name, oldBlock.msgType);
+			auto new_tokens = llama::tokenize(llama::get_vocab(_modelState->pModel), content, false); // <BOS>?;
+
+			// Remove existing block
+			int32_t old_length = oldBlock.length();
+			ContextBlock newBlock = oldBlock; // Copy block
+			newBlock.flags.Unset({ ContextBlockFlag::Cached, ContextBlockFlag::Discard });
+			newBlock.tokens = new_tokens;
+			newBlock.content = content;
+			newBlock.attn_position = -1;
+			newBlock.cache_position = -1;
+
+			_editedMessages.push(MessagePiece {
+				.id { newBlock.id },
+				.content { text },
+				.role = newBlock.role,
+				.msgType = newBlock.msgType,
+				.endOfMessage = true,
+				.allowTTS = false,
+				.turn = newBlock.turn,
+			});
+
+			oldBlock.Discard();
+			if (oldBlock.is_cached()) // Cached: Remove and shift
+			{
+				if (auto removed_tokens = _contextState.RemoveDiscardedBlocks(); not removed_tokens.has_value() or *removed_tokens < old_length)
+					return false; // Error
+
+				// Insert new block
+				if (new_tokens.size() > old_length)
+				{
+					// Ensure there's enough space to fit the new persona + response
+					_contextState.ReserveTokens(Constants::DefaultModelSettings::MaxResponseLength + (old_length - toI(new_tokens.size())));
+				}
+
+				_contextState.InsertBlock(std::move(newBlock), block_idx);
+
+				auto added_tokens = _contextState.RealizeUncachedBlocks();
+				if (!added_tokens)
+					return false; // Error
+
+				if constexpr (Debugging)
+				{
+					int32_t current_turn = GetCurrentTurn();
+					if (!validate_kv_cache(_contextState, 0_seq, current_turn))
+						return false;
+				}
+			}
+			else
+			{
+				// Not cached: just replace the block
+				_contextState.InsertBlock(std::move(newBlock), block_idx);
+			}
+
+			return true;
+		}
+
+		return false;
+	}
+
 	void LLMInstance::EraseAllMessages_NoLock()
 	{
 		auto& blocks = _contextState.GetBlocks();
@@ -1781,7 +1854,7 @@ namespace fig::llm
 		_contextState.EraseChat();
 	}
 
-	bool LLMInstance::PollResponse(std::vector<MessagePiece>& pieces, std::vector<MessageId>& removedMessages)
+	bool LLMInstance::PollResponse(std::vector<MessagePiece>& pieces, std::vector<fig::chat::MessagePiece>& editedMessages, std::vector<MessageId>& removedMessages)
 	{
 		if (!IsInitialized())
 			return false;
@@ -1798,6 +1871,17 @@ namespace fig::llm
 			{
 				pieces.push_back(std::move(_resultQueue.front()));
 				_resultQueue.pop();
+			}
+			bResult = true;
+		}
+
+		if (non_empty(_editedMessages))
+		{
+			pieces.reserve(_editedMessages.size());
+			while (non_empty(_editedMessages))
+			{
+				editedMessages.push_back(std::move(_editedMessages.front()));
+				_editedMessages.pop();
 			}
 			bResult = true;
 		}
@@ -1903,8 +1987,8 @@ namespace fig::llm
 		int32_t persona_attn_pos = prev_persona_block.attn_position;
 		int32_t prev_persona_length = prev_persona_block.length();
 
-		if (new_persona_length > prev_persona_length)
-			DumpContext();
+//		if (new_persona_length > prev_persona_length)
+//			DumpContext();
 
 		// Remove existing persona
 		if (prev_persona_block.is_cached())

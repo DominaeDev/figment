@@ -36,7 +36,7 @@ using namespace fig::chat;
 
 namespace fig::gui
 {
-	ChatMessageWidget::ChatMessageWidget(ControlPtr pParent, Role role, const fig::uuid& characterId, fig::string name, MessageType msgType, bool bShowAvatar) : Control(pParent),
+	ChatMessageWidget::ChatMessageWidget(ControlPtr pParent, Role role, const fig::uuid& characterId, fig::string name, MessageType msgType, bool bShowAvatar) : Control(pParent), MouseEventHandler(this),
 		_name(name),
 		_messageType(msgType),
 		_role(role),
@@ -177,14 +177,14 @@ namespace fig::gui
 
 		// Resize/position bubble
 		int currentHeight = toI(_pMessagePanel->GetHeight());
-		if (currentHeight < h)
+		if (currentHeight != h)
 		{
 			_pMessagePanel->SetHeight(h);
 			SetHeight(std::max(_pMessagePanel->GetHeight() + (bShowName ? TOP_OFFSET : 0) + BOTTOM_MARGIN, MIN_HEIGHT));
 		}
 
 		int currentWidth = toI(_pMessagePanel->GetWidth());
-		if (currentWidth < w)
+		if (currentWidth != w)
 		{
 			_pMessagePanel->SetWidth(std::clamp(w, MIN_WIDTH, Constants::GUI::ChatScrollWidth - HMARGIN));
 			if (bRight)
@@ -257,5 +257,12 @@ namespace fig::gui
 
 		if (_pNameText)
 			_pNameText->SetForegroundColor(fig::color_ref(_nameColor).WithAlpha(alpha));
+	}
+
+	EventResult ChatMessageWidget::OnEvent(fig::event& event)
+	{
+		if (auto result = MouseEventHandler::HandleMouseEvents(event); result == EventResult::Handled)
+			return EventResult::Handled;
+		return EventResult::Pass;
 	}
 }

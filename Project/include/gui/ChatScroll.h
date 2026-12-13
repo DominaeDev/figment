@@ -42,6 +42,7 @@ namespace fig::gui
 
 		void OnMessageEvent(const fig::chat::MessagePollerEvent& event);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
+		void OnRightClickedMessage(fig::observer_ptr<ChatMessageWidget> pWidget);
 
 	private:
 		std::unique_ptr<VerticalGradient> _pBottomGradient;

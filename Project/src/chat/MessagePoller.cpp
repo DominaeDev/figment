@@ -27,9 +27,10 @@ namespace fig::chat
 		if (auto pLLM = Global::GetLLMInstance().lock())
 		{
 			std::vector<MessagePiece> pieces;
+			std::vector<MessagePiece> edits;
 			std::vector<fig::chat::MessageId> removedMessages;
 
-			if (pLLM->PollResponse(pieces, removedMessages))
+			if (pLLM->PollResponse(pieces, edits, removedMessages))
 			{
 				for (auto& msgId : removedMessages)
 				{
@@ -39,6 +40,38 @@ namespace fig::chat
 					NotifyObservers(MessagePollerEvent {
 						.type = MessagePollerEvent::Type::RemovedMessage,
 						.msgId = msgId,
+					});
+				}
+
+				for (auto& edit : edits)
+				{
+					if (edit.id.responseId.empty())
+						continue; // Not a message
+
+					ChatFormatter::UnwrapInplace(edit.content, edit.msgType);
+
+					if (auto itMsg = _messages.find(edit.id.subMessageId); itMsg != _messages.end())
+					{
+						auto& entry = itMsg->second;
+
+						entry.msgType = edit.msgType;
+						entry.content = edit.content;
+					}
+					else
+					{
+						// Add it
+						auto& entry = _messages[edit.id.subMessageId] = fig::chat::Message {
+							.id = edit.id,
+							.msgType = edit.msgType,
+							.role = edit.role,
+							.content = edit.content,
+						};
+					}
+					NotifyObservers(MessagePollerEvent {
+						.type = MessagePollerEvent::Type::EditedMessage,
+						.msgId = edit.id,
+						.content = edit.content,
+						.msgPiece = edit,
 					});
 				}
 

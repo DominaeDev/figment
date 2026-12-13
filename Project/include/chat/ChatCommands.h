@@ -18,6 +18,7 @@ namespace fig::chat
 		Parrot,
 		Reset,
 		Erase,
+		EditMessage,
 		RollbackUserMessage,
 		RedoResponse,
 		Reseed,

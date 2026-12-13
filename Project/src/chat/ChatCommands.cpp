@@ -13,6 +13,7 @@ namespace fig::chat
 		{ "act",			ChatCommand::InstigateAction },
 		{ "action",			ChatCommand::InstigateAction },
 		{ "erase",			ChatCommand::Erase },
+		{ "edit",			ChatCommand::EditMessage },
 		{ "examine",		ChatCommand::Examine },
 		{ "impersonate",	ChatCommand::Impersonate },
 		{ "parrot",			ChatCommand::Parrot },

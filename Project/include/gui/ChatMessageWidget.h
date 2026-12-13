@@ -3,6 +3,7 @@
 #include "chat/ChatTypes.h"
 #include "gui/Control.h"
 #include "gui/GUITypes.h"
+#include "gui/MouseEventHandler.h"
 
 namespace fig::gui
 {
@@ -10,7 +11,7 @@ namespace fig::gui
 	class StaticText;
 	class TexturedBorderRenderer;
 
-	class ChatMessageWidget : public Control
+	class ChatMessageWidget : public Control, public MouseEventHandler
 	{
 	public:
 		ChatMessageWidget(ControlPtr pParent, fig::chat::Role role, const fig::uuid& characterId, fig::string name, fig::chat::MessageType msgType, bool bShowAvatar);
@@ -25,6 +26,7 @@ namespace fig::gui
 
 	protected:
 		void RefreshColors();
+		EventResult OnEvent(fig::event& event) override;
 
 	private:
 		fig::string _name;
