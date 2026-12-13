@@ -247,7 +247,7 @@ namespace fig::llm
 				{
 					LLMChatArguments llmArgs {
 						.wpSession = _pActiveSession,
-						.history = _pActiveSession->GetMessages(),
+						.history = _pActiveSession->GetRecentMessages(),
 						.options = _pActiveSession->GetOptions(),
 					};
 

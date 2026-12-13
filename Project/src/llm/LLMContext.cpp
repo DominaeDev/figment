@@ -391,8 +391,8 @@ namespace fig::llm
 	{
 		// Remove whole chunk if all sub-message blocks are marked for discard
 		auto responseChunks = _blocks
-			| std::views::filter([](auto&& b) { return not b.is_static() and non_empty(b.responseId); })
-			| std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; });
+			| std::views::filter([](auto&& b) { return not b.is_static() and non_empty(b.id.responseId); })
+			| std::views::chunk_by([](auto&& a, auto&& b) { return a.id.responseId == b.id.responseId; });
 
 		for (auto chunk : responseChunks)
 		{
@@ -437,7 +437,7 @@ namespace fig::llm
 		assert(itFirst != _blocks.end());
 
 		auto allocBlocks = std::span { itFirst, _blocks.end() };
-		auto responseChunks = allocBlocks | std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; });
+		auto responseChunks = allocBlocks | std::views::chunk_by([](auto&& a, auto&& b) { return a.id.responseId == b.id.responseId; });
 
 		int32_t total = 0;
 		for (auto chunk : responseChunks)
@@ -607,7 +607,7 @@ namespace fig::llm
 	std::vector<std::reference_wrapper<ContextBlock>> LLMContext::GetResponseChunk(const fig::uuid& responseId) noexcept
 	{
 		return _blocks
-			| std::views::filter([id = responseId](auto&& b) { return b.responseId == id; })
+			| std::views::filter([id = responseId](auto&& b) { return b.id.responseId == id; })
 			| std::views::transform([](auto&& b) { return std::ref(b); })
 			| std::ranges::to<std::vector>();
 	}
@@ -618,7 +618,7 @@ namespace fig::llm
 		return cache.GetView(cursor_pos.as_int(), cache.length() - cursor_pos.as_int());
 	}
 
-	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<ChatFormatter::MessagePiece>& subMessages, Role role, fig::string_view identifier)
+	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<Message>& subMessages, Role role, fig::string_view identifier)
 	{
 		auto [prefix, suffix] = get_chat_template_prefix_suffix(role, fig::string { identifier });
 		fig::uuid responseId = _CreateUUID();
@@ -627,10 +627,9 @@ namespace fig::llm
 
 		// Template prefix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = prefix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		// Messages
@@ -640,28 +639,27 @@ namespace fig::llm
 			auto subContent = ChatFormatter::FormatMessage(subMessage.content, identifier, subMessage.msgType);
 
 			blocks.push_back(ContextBlock {
-				.role = role,
+				.id { responseId, _CreateUUID() },
+				.role { role },
+				.msgType { subMessage.msgType },
 				.name { identifier },
-				.content = subContent,
+				.content { subContent },
 				.tokens {},
 				.flags { ContextBlockFlag::Partial },
-				.responseId = responseId,
-				.subMessageId = _CreateUUID(),
 			});
 		}
 
 		// Template suffix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = suffix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		return blocks;
 	}
 
-	void LLMContext::LoadHistory(const std::vector<fig::data::ChatMessage>& history, std::weak_ptr<fig::chat::ChatSession> wpSession, int32_t reserved)
+	void LLMContext::LoadHistory(const std::vector<fig::chat::Message>& history, std::weak_ptr<fig::chat::ChatSession> wpSession, int32_t reserved)
 	{
 		int32_t remaining_tokens = GetCtxSize() - reserved;
 		for (auto& block : _blocks)
@@ -672,27 +670,26 @@ namespace fig::llm
 			auto& staging = pSession->GetStaging();
 
 			std::vector<ContextBlock> blocks;
-			for (auto chunk : history | std::views::chunk_by([](auto&& a, auto&& b) { return a.responseId == b.responseId; }) | std::views::reverse)
+			for (auto chunk : history | std::views::chunk_by([](auto&& a, auto&& b) { return a.id.responseId == b.id.responseId; }) | std::views::reverse)
 			{	
 				if (remaining_tokens <= 0)
 					break;
 
 				auto& first = chunk.front();
 				fig::string identifier = pSession->GetIdentifierOf(first.role);
-				fig::uuid responseId = first.responseId;
+				fig::uuid responseId = first.id.responseId;
 				auto [prefix, suffix] = get_chat_template_prefix_suffix(first.role, identifier);
 
 				std::vector<ContextBlock> chunkBlocks;
 
-				// Template suffix (because it's reversed)
+				// Template suffix (reverse order)
 				chunkBlocks.push_back(ContextBlock {
+					.id { responseId },
 					.content = suffix,
 					.tokens = llama::tokenize(_pVocab, suffix),
 					.flags { ContextBlockFlag::Partial },
 					.sequenceSlots { SequenceSlot::Shared }, //! @seq
 					.turn = first.turn,
-					.responseId = responseId,
-					.subMessageId = {},
 				});
 
 				for (auto& message : chunk)
@@ -702,27 +699,26 @@ namespace fig::llm
 					auto subContent = ChatFormatter::FormatMessage(message.content, identifier, message.msgType);
 
 					chunkBlocks.push_back(ContextBlock {
-						.role = message.role,
-						.name = identifier,
-						.content = subContent,
+						.id { responseId, message.id.subMessageId },
+						.role { message.role },
+						.msgType { message.msgType },
+						.name { identifier },
+						.content { subContent },
 						.tokens = llama::tokenize(_pVocab, subContent),
 						.flags { ContextBlockFlag::Partial },
 						.sequenceSlots { SequenceSlot::Shared }, //! @seq
 						.turn = first.turn,
-						.responseId = responseId,
-						.subMessageId = message.subMessageId,
 					});
 				}
 
 				// Template prefix
 				chunkBlocks.push_back(ContextBlock {
+					.id { responseId },
 					.content = prefix,
 					.tokens = llama::tokenize(_pVocab, prefix),
 					.flags { ContextBlockFlag::Partial },
 					.sequenceSlots { SequenceSlot::Shared }, //! @seq
 					.turn = first.turn,
-					.responseId = responseId,
-					.subMessageId = {},
 				});
 
 				size_t numTokens = 0uz;

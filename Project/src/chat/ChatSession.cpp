@@ -126,22 +126,32 @@ namespace fig::chat
 		return fig::nullref;
 	}
 
-	std::vector<fig::data::ChatMessage> ChatSession::GetMessages(size_t maxMessages) const noexcept
+	std::vector<Message> ChatSession::GetRecentMessages(size_t maxMessages) const noexcept
 	{
-		auto& log = _logger->GetLogMessages();
+		auto& log = _logger->GetLog().GetMessages();
 		
 		if (maxMessages == 0uz)
 			maxMessages = std::numeric_limits<size_t>::max();
 
-		std::list<ChatMessage> messages;
+		std::list<std::reference_wrapper<const fig::data::ChatLogMessage>> messages;
 		for (int32_t i = toI(log.size()) - 1; i >= 0; --i)
 		{
 			if (messages.size() >= maxMessages)
 				break;
-
-			messages.push_front(log[toUZ(i)]);
+			messages.push_front(std::cref(log[toUZ(i)]));
 		}
 		return messages
+			| std::views::transform([](auto&& m) {
+				auto& msg = m.get();
+				return fig::chat::Message {
+					.id { msg.responseId, msg.subMessageId },
+					.msgType = msg.msgType,
+					.role = msg.role,
+					.content = msg.content,
+					.turn = msg.turn,
+					.subTurn = msg.subTurn,
+				};
+			})
 			| std::ranges::to<std::vector>();
 	}
 

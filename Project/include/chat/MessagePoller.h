@@ -1,10 +1,10 @@
 ﻿#pragma once
 
-#include "data/ChatMessage.h"
+#include "data/ChatLogMessage.h"
 
 namespace fig::chat
 {
-	struct ChatMessageEvent
+	struct MessagePollerEvent
 	{
 		enum class Type
 		{
@@ -18,27 +18,26 @@ namespace fig::chat
 		MessagePiece msgPiece;
 	};
 
-    using ChatMessageEventDelegate = std::function<void(const ChatMessageEvent&)>;
+    using MessagePollerDelegate = std::function<void(const MessagePollerEvent&)>;
 
 	class MessagePoller
 	{
 	public:
 		using CallbackId = uint32_t;
-		CallbackId RegisterObserver(ChatMessageEventDelegate fnDelegate);
+		CallbackId RegisterObserver(MessagePollerDelegate fnDelegate);
 		void UnregisterObserver(CallbackId id);
 
 		void Update(float fElapsed);
 
 	private:
 		void Poll();
-		void NotifyObservers(ChatMessageEvent&& event);
+		void NotifyObservers(MessagePollerEvent&& event);
 
 	private:
 		float _fPollTimer = 0.0f;
 
-		std::map<fig::uuid, fig::data::ChatMessage> _messages {};
-
-		std::unordered_map<CallbackId, ChatMessageEventDelegate> _observers {};
+		std::map<fig::uuid, fig::chat::Message> _messages {};
+		std::unordered_map<CallbackId, MessagePollerDelegate> _observers {};
 		CallbackId _nextCallbackId = 1;
 	};
 }

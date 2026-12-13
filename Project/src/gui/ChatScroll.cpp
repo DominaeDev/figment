@@ -1,7 +1,7 @@
 ﻿#include <pch.h>
 #include "gui/GUICommon.h"
 #include "gui/ChatScroll.h"
-#include "gui/ChatMessage.h"
+#include "gui/ChatMessageWidget.h"
 #include "gui/GUIUtility.h"
 #include "app/AppState.h"
 #include "chat/ChatSession.h"
@@ -49,7 +49,7 @@ namespace fig::gui
 			// Add messages...
 			if (auto pLogger = pSession->GetLogger())
 			{
-				auto& messages = pLogger->GetLogMessages();
+				auto& messages = pLogger->GetLog().GetMessages();
 				for (auto& message : messages)
 				{
 					bool bShowAvatar = message.subTurn <= 0 and (is_bot(message.role) or is_user(message.role));
@@ -70,7 +70,7 @@ namespace fig::gui
 
 	void ChatScroll::AddDummyMessage(string_cref name, Role role, MessageType msgType, string_cref message)
 	{
-		ChatMessage* pMessage = CreateMessage({}, role, msgType, message, is_bot(role) or is_user(role), true);
+		ChatMessageWidget* pMessage = CreateMessage({}, role, msgType, message, is_bot(role) or is_user(role), true);
 		pMessage->SetName(name);
 		_messages.push_back(MessageEntry {
 			.msgId {},
@@ -83,7 +83,7 @@ namespace fig::gui
 
 	void ChatScroll::AddSystemMessage(string_cref message)
 	{
-		ChatMessage* pMessage = CreateMessage({}, Role::System, MessageType::SystemMessage, message, false, true);
+		ChatMessageWidget* pMessage = CreateMessage({}, Role::System, MessageType::SystemMessage, message, false, true);
 		pMessage->SetActive(false);
 		pMessage->SetColors(Color::MessageBackgroundNavy, Color::MessageForegroundNavy, Color::MessageBorderNavy);
 		_messages.push_back(MessageEntry {
@@ -95,7 +95,7 @@ namespace fig::gui
 		});
 	}
 
-	ChatMessage* ChatScroll::CreateMessage(const fig::uuid& characterId, Role role, MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete)
+	ChatMessageWidget* ChatScroll::CreateMessage(const fig::uuid& characterId, Role role, MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete)
 	{
 		if (msgType == MessageType::Narration)
 			role = Role::Narrator;
@@ -142,7 +142,7 @@ namespace fig::gui
 			else
 				name = "Unknown";
 
-			auto pMessage = CreateControl<ChatMessage>(role, characterId, bShowName ? name : "", msgType, bShowAvatar);
+			auto pMessage = CreateControl<ChatMessageWidget>(role, characterId, bShowName ? name : "", msgType, bShowAvatar);
 			pMessage->SetY(-1000); // Move off-screen
 			pMessage->SetMessage(message, bIsComplete);
 			pMessage->SetColors(session.GetColorsOf(role));
@@ -152,7 +152,7 @@ namespace fig::gui
 		}
 		else
 		{
-			auto pMessage = CreateControl<ChatMessage>(role, characterId, "", msgType, bShowAvatar);
+			auto pMessage = CreateControl<ChatMessageWidget>(role, characterId, "", msgType, bShowAvatar);
 			pMessage->SetY(-1000); // Move off-screen
 			pMessage->SetMessage(message, bIsComplete);
 			pMessage->SetColors(color_triple { Color::MessageBackgroundDefault, Color::MessageForegroundDefault, Color::MessageBorderDefault });
@@ -296,9 +296,9 @@ namespace fig::gui
 		}
 	}
 
-	void ChatScroll::OnMessageEvent(const ChatMessageEvent& event)
+	void ChatScroll::OnMessageEvent(const MessagePollerEvent& event)
 	{
-		if (event.type == ChatMessageEvent::Type::NewMessage or event.type == ChatMessageEvent::Type::ModifiedMessage)
+		if (event.type == MessagePollerEvent::Type::NewMessage or event.type == MessagePollerEvent::Type::ModifiedMessage)
 		{
 			auto& piece = event.msgPiece;
 
@@ -311,7 +311,7 @@ namespace fig::gui
 			if (auto pSession = _pSession.lock())
 			{
 				auto messages = _messages | std::views::reverse;
-				if (auto itMsg = std::ranges::find(messages, piece.subMessageId, [](auto&& m) { return m.msgId.subMessageId; }); itMsg != std::ranges::end(messages))
+				if (auto itMsg = std::ranges::find(messages, piece.id.subMessageId, [](auto&& m) { return m.msgId.subMessageId; }); itMsg != std::ranges::end(messages))
 				{
 					// Append piece
 					MessageEntry& entry = *itMsg;
@@ -338,7 +338,7 @@ namespace fig::gui
 					if (text.empty() || (text.length() == 1 && (text[0] == '"' || text[0] == '*' || text[0] == '['))) // Empty or scaffolding
 					{
 						_messages.emplace_back(MessageEntry {
-							.msgId { piece.responseId, piece.subMessageId },
+							.msgId = piece.id,
 							.msgType = piece.msgType,
 							.role = piece.role,
 							.characterId = characterId,
@@ -349,9 +349,9 @@ namespace fig::gui
 					else
 					{
 						// Create new message to hold the piece
-						ChatMessage* pMessage = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
+						ChatMessageWidget* pMessage = CreateMessage(characterId, piece.role, piece.msgType, event.content, bShowAvatar, piece.endOfMessage);
 						_messages.emplace_back(MessageEntry {
-							.msgId { piece.responseId, piece.subMessageId },
+							.msgId = piece.id,
 							.msgType = piece.msgType,
 							.role = piece.role,
 							.characterId = characterId,
@@ -370,7 +370,7 @@ namespace fig::gui
 					if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role))
 					{
 						auto characterId = pSession->GetCharacterIdOf(piece.role);
-						if (auto results = Global::GetTTSBackend().Speak(characterId, event.content, piece.subMessageId))
+						if (auto results = Global::GetTTSBackend().Speak(characterId, event.content, piece.id.subMessageId))
 						{
 							for (auto& result : results.value())
 								_audioResultQueue.Add(std::move(result));
@@ -381,7 +381,7 @@ namespace fig::gui
 				}
 			}
 		}
-		else if (event.type == ChatMessageEvent::Type::RemovedMessage)
+		else if (event.type == MessagePollerEvent::Type::RemovedMessage)
 		{
 			RemoveMessages(fig::make_span(event.msgId));
 		}

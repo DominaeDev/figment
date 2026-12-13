@@ -159,7 +159,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClInclude Include="..\Libraries\stb\include\stb_image_resize2.h" />
-    <ClInclude Include="include\data\ChatMessage.h" />
+    <ClInclude Include="include\data\ChatLogMessage.h" />
     <ClInclude Include="include\gui\CardListScreen.impl.h" />
     <ClCompile Include="include\gui\TexturedBorder.cpp" />
     <ClCompile Include="include\util\StripHtml.cpp" />
@@ -364,7 +364,7 @@
     <ClCompile Include="src\llm\ModelState.cpp" />
     <ClCompile Include="src\llm\LLMStatus.cpp" />
     <ClCompile Include="src\gui\Area.cpp" />
-    <ClCompile Include="src\gui\ChatMessage.cpp" />
+    <ClCompile Include="src\gui\ChatMessageWidget.cpp" />
     <ClCompile Include="src\gui\ChatScroll.cpp" />
     <ClCompile Include="src\gui\GUIUtility.cpp" />
     <ClCompile Include="src\gui\Control.cpp" />
@@ -800,7 +800,7 @@
     <ClInclude Include="include\util\SearchIndex.h" />
     <ClInclude Include="include\util\EnumFlags.h" />
     <ClInclude Include="include\gui\CustomRenderer.h" />
-    <ClInclude Include="include\gui\ChatMessage.h" />
+    <ClInclude Include="include\gui\ChatMessageWidget.h" />
     <ClInclude Include="include\gui\ChatScroll.h" />
     <ClInclude Include="include\gui\Color.h" />
     <ClInclude Include="include\gui\Control.h" />

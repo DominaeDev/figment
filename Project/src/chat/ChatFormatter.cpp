@@ -508,7 +508,7 @@ namespace fig::chat
 		}
 	}
 
-	std::pair<fig::string, std::vector<ChatFormatter::MessagePiece>> ChatFormatter::ProcessMessage(fig::string_view message, fig::string_view identifier) noexcept
+	std::vector<Message> ChatFormatter::ProcessMessage(fig::string_view message) noexcept
 	{
 		size_t pos = 0;
 		size_t length = message.size();
@@ -537,9 +537,7 @@ namespace fig::chat
 		fill_gaps(sMessage, MessageType::Dialogue, spans);
 		trim_spans(sMessage, spans);
 
-		std::vector<MessagePiece> subMessages;
-		fig::string result;
-		result.reserve(256);
+		std::vector<Message> subMessages;
 		for (auto& span : spans)
 		{
 			fig::string text = sMessage.substr(span.start, span.end - span.start);
@@ -558,74 +556,9 @@ namespace fig::chat
 				text = to_utf8(uniText);
 			}
 
-			if (result.length() > 0)
-				result.append(" ");
-
-			result.append(ChatFormatter::FormatMessage(text, identifier, span.msgType));
-
-			subMessages.push_back(MessagePiece {
-				span.msgType,
-				text,
-			});
-		}
-
-		return std::pair { 
-			std::move(result),		// processed message
-			std::move(subMessages)	// pieces
-		};
-	}
-
-	std::vector<ChatFormatter::MessagePiece> ChatFormatter::ProcessMessage(fig::string_view message) noexcept
-	{
-		size_t pos = 0;
-		size_t length = message.size();
-
-		fig::string sMessage { trim(message) };
-		/*for (size_t i = 0; i < opening_symbols.size(); ++i)
-		{
-			if (sMessage.starts_with(opening_symbols[i]) and not sMessage.ends_with(closing_symbols[i].back()))
-			{
-				sMessage += closing_symbols[i];
-				break;
-			}
-		}*/
-
-		std::vector<Span> spans;
-		spans.reserve(64);
-
-		mark_spans(sMessage, MessageType::Narration, Symbols::Open::Narration, Symbols::Close::Narration, spans);
-		mark_spans(sMessage, MessageType::Thought, Symbols::Open::Thought, Symbols::Close::Thought, spans);
-		mark_spans(sMessage, MessageType::Direction, Symbols::Open::Direction, Symbols::Close::Direction, spans);
-		mark_spans(sMessage, MessageType::Action, "***", "***", spans);
-		mark_spans(sMessage, MessageType::Action, "**", "**", spans);
-		mark_spans(sMessage, MessageType::Action, Symbols::Open::Action, Symbols::Close::Action, spans);
-		mark_spans(sMessage, MessageType::Dialogue, Symbols::Open::Dialogue, Symbols::Close::Dialogue, spans);
-
-		fill_gaps(sMessage, MessageType::Dialogue, spans);
-		trim_spans(sMessage, spans);
-
-		std::vector<MessagePiece> subMessages;
-		for (auto& span : spans)
-		{
-			fig::string text = sMessage.substr(span.start, span.end - span.start);
-			text = Unwrap(trim(text));
-
-			if (empty_or_whitespace(text))
-				continue;
-
-			if (span.msgType == MessageType::Dialogue) // Minor processing for correctness
-			{
-				fig::wstring uniText = from_utf8(text);
-				if (!std::iswpunct(uniText.front()) && !std::iswupper(uniText.front()))
-					uniText[0] = std::toupper(uniText[0]); // Uppercase first letter
-				if (!std::iswpunct(uniText.back()))
-					uniText.append(L"."); // Require punctuation
-				text = to_utf8(uniText);
-			}
-
-			subMessages.push_back(MessagePiece {
-				span.msgType,
-				text,
+			subMessages.push_back(Message {
+				.msgType = span.msgType,
+				.content = text,
 			});
 		}
 
@@ -662,7 +595,7 @@ namespace fig::chat
 		return signature;
 	}
 
-	std::vector<ChatFormatter::MessagePiece> ChatFormatter::AnalyseMessage(fig::string_view message) noexcept
+	std::vector<Message> ChatFormatter::AnalyseMessage(fig::string_view message) noexcept
 	{
 		// Attempt to disambiguate dialogue, actions, and narration
 		auto signature = GetSignature(message);
@@ -703,9 +636,9 @@ namespace fig::chat
 		return AnalyseMessage(message, MessageType::Dialogue, asteriskMsgType, defaultMsgType);
 	}
 
-	std::vector<ChatFormatter::MessagePiece> ChatFormatter::AnalyseMessage(fig::string_view message, MessageType quotedMsgType, MessageType asteriskMsgType, MessageType defaultMsgType) noexcept
+	std::vector<Message> ChatFormatter::AnalyseMessage(fig::string_view message, MessageType quotedMsgType, MessageType asteriskMsgType, MessageType defaultMsgType) noexcept
 	{
-		std::vector<MessagePiece> subMessages;
+		std::vector<Message> subMessages;
 		auto paragraphs = split_paragraphs(message);
 
 		for (auto& paragraph : paragraphs)
@@ -739,9 +672,9 @@ namespace fig::chat
 				if (empty_or_whitespace(text))
 					continue;
 
-				subMessages.push_back(MessagePiece {
-					span.msgType,
-					text,
+				subMessages.push_back(Message {
+					.msgType = span.msgType,
+					.content = text,
 				});
 			}
 		}
@@ -793,7 +726,7 @@ namespace fig::chat
 		return 0;
 	}
 
-	static size_t ParseSubMessage(fig::string_view text, size_t position, ChatFormatter::MessagePiece& message)
+	static size_t ParseSubMessage(fig::string_view text, size_t position, Message& message)
 	{
 		fig::string_view remaining = text.substr(position);
 		for (size_t tagIndex = 0; tagIndex < tag_types.size(); ++tagIndex)
@@ -829,13 +762,13 @@ namespace fig::chat
 		return fig::string_view::npos;
 	}
 
-	std::vector<ChatFormatter::MessagePiece> ChatFormatter::UnformatMessage(fig::string_view text) noexcept
+	std::vector<Message> ChatFormatter::UnformatMessage(fig::string_view text) noexcept
 	{
-		std::vector<MessagePiece> messages;
+		std::vector<Message> messages;
 		size_t position = text.find('<');
 		while (position != fig::string_view::npos)
 		{
-			MessagePiece message;
+			Message message;
 			if (size_t end = ParseSubMessage(text, position, message); end != fig::string_view::npos)
 			{
 				message.content = Unwrap(message.content);
@@ -856,7 +789,7 @@ namespace fig::chat
 		size_t position = text.find('<');
 		if (position != fig::string_view::npos)
 		{
-			MessagePiece message;
+			Message message;
 			if (size_t end = ParseSubMessage(text, position, message); end != fig::string_view::npos)
 			{
 				text = Unwrap(message.content, message.msgType);

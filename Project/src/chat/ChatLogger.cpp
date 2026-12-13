@@ -43,14 +43,14 @@ namespace fig::chat
 			(*poller).UnregisterObserver(_pollerId);
 	}
 
-	void ChatLogger::OnMessageEvent(const ChatMessageEvent& event)
+	void ChatLogger::OnMessageEvent(const MessagePollerEvent& event)
 	{
-		if ((event.type == ChatMessageEvent::Type::NewMessage or event.type == ChatMessageEvent::Type::ModifiedMessage) 
+		if ((event.type == MessagePollerEvent::Type::NewMessage or event.type == MessagePollerEvent::Type::ModifiedMessage) 
 			and event.msgPiece.endOfMessage) // Store completed messages
 		{
 			auto& piece = event.msgPiece;
 
-			_log.AddMessage(ChatMessage {
+			_log.AddMessage(ChatLogMessage {
 				.responseId = event.msgId.responseId,
 				.subMessageId = event.msgId.subMessageId,
 				.speakerId = _pSession->GetCharacterIdOf(piece.role),
@@ -63,7 +63,7 @@ namespace fig::chat
 			});
 			_bModified = true;
 		}
-		else if (event.type == ChatMessageEvent::Type::RemovedMessage)
+		else if (event.type == MessagePollerEvent::Type::RemovedMessage)
 		{
 			_log.RemoveMessage({ event.msgId });
 			_bModified = true;
@@ -123,11 +123,6 @@ namespace fig::chat
 		if (auto& log = _log.GetMessages(); non_empty(log))
 			return log.back().subMessageId;
 		return {};
-	}
-
-	const std::vector<fig::data::ChatMessage>& ChatLogger::GetLogMessages() const noexcept
-	{
-		return _log.GetMessages();
 	}
 
 }

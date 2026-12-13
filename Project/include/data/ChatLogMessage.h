@@ -5,7 +5,7 @@
 
 namespace fig::data
 {
-	struct ChatMessage
+	struct ChatLogMessage
 	{
 		fig::uuid responseId;
 		fig::uuid subMessageId;
@@ -22,26 +22,26 @@ namespace fig::data
 			using namespace fig::chat;
 
 			return Fields(
-				Element { "MessageID",	&ChatMessage::responseId }
+				Element { "MessageID",	&ChatLogMessage::responseId }
 					.MustExist(),
-				Element { "SubID",		&ChatMessage::subMessageId },
-				Element { "SpeakerID",	&ChatMessage::speakerId }
+				Element { "SubID",		&ChatLogMessage::subMessageId },
+				Element { "SpeakerID",	&ChatLogMessage::speakerId }
 					.SkipEmpty(),
-				Element { "Turn",		&ChatMessage::turn },
-				Element { "Subturn",	&ChatMessage::subTurn },
-				Element { "Timestamp",	&ChatMessage::timestamp },
-				Element { "Type",		&ChatMessage::msgType,
+				Element { "Turn",		&ChatLogMessage::turn },
+				Element { "Subturn",	&ChatLogMessage::subTurn },
+				Element { "Timestamp",	&ChatLogMessage::timestamp },
+				Element { "Type",		&ChatLogMessage::msgType,
 					[](auto& value) { return enum_serialize(value, MessageTypeMapping); },
 					[](auto& value) { return enum_deserialize(value, MessageTypeMapping); }
 				}	.MustExist(),
-				Element { "Role",		&ChatMessage::role,
+				Element { "Role",		&ChatLogMessage::role,
 					[](auto& value) { return enum_serialize(value, RoleMapping); },
 					[](auto& value) { return enum_deserialize(value, RoleMapping); }
 				},
-				Element { "Content",	&ChatMessage::content }
+				Element { "Content",	&ChatLogMessage::content }
 			);
 
-			static_assert(IsXmlSerializable<ChatMessage>);
+			static_assert(IsXmlSerializable<ChatLogMessage>);
 		}
 	};
 }

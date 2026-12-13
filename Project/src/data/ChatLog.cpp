@@ -10,12 +10,12 @@ namespace fig::data
 		_title = title;
 	}
 
-	void ChatLog::AddMessage(ChatMessage&& message) noexcept
+	void ChatLog::AddMessage(ChatLogMessage&& message) noexcept
 	{
 		_messages.emplace_back(std::move(message));
 	}
 
-	void ChatLog::AddMessage(const ChatMessage& message) noexcept
+	void ChatLog::AddMessage(const ChatLogMessage& message) noexcept
 	{
 		_messages.push_back(message);
 	}

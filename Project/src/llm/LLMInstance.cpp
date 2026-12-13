@@ -29,7 +29,7 @@ namespace fig::llm
 		fig::string content;
 	};
 
-	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<ChatFormatter::MessagePiece>& subMessages, Role role, fig::string_view identifier);
+	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<Message>& subMessages, Role role, fig::string_view identifier);
 	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<GeneratedResponse>& subMessages);
 
 	LLMInstance::LLMInstance(std::shared_ptr<ModelState> modelState, std::shared_ptr<ModelCtxState> ctxState)
@@ -450,14 +450,13 @@ namespace fig::llm
 /**/			content = apply_chat_template(Role::System, "system", content);
 /**/			auto state_tokens = llama::tokenize(_contextState.GetVocabPtr(), content, false);
 /**/			auto it = blocks.insert(itState, ContextBlock {
+/**/				.id {},
 /**/				.role = Role::System,
 /**/				.name = "",
 /**/				.content = content,
 /**/				.tokens = state_tokens,
 /**/				.flags { ContextBlockFlag::Volatile },
 /**/				.sequenceSlots { SequenceSlot::Shared }, //! @seq
-/**/				.responseId {},
-/**/				.subMessageId {},
 /**/			});
 /**/		}
 /**/	}
@@ -921,8 +920,7 @@ namespace fig::llm
 				{
 					LockAndDo([&] {
 						_resultQueue.push(MessagePiece {
-							.responseId = responseId,
-							.subMessageId = subMessageId,
+							.id { responseId, subMessageId },
 							.identifier = responderId,
 							.content = sendMsg,
 							.role = responderRole,
@@ -1014,42 +1012,17 @@ namespace fig::llm
 
 		if (generatedResponses.size() > 0)
 		{
-			/*if (isContinuation) //! @hmm ?
+			std::vector<ContextBlock> responseBlocks;
+			responseBlocks = CreateResponseBlocks(generatedResponses);
+
+			if (isContinuation and non_empty(responseBlocks) and responseBlocks.front().is_stub())
+				responseBlocks.erase(responseBlocks.begin()); // Drop prefix stub
+
+			for (auto& block : responseBlocks)
 			{
-				auto& blocks = _contextState.GetBlocks();
-				auto& continuedBlock = blocks[blocks.size() - 1];
-
-				continuedBlock.content += response;
-				continuedBlock.flags.Unset(ContextBlockFlag::Contination);
-				continuedBlock.tokens.clear();
-
-				if (continuedBlock.flags.IsSet(ContextBlockFlag::Partial))
-				{
-					// Append template suffix
-					auto [_, suffix] = get_chat_template_prefix_suffix(continuedBlock.role, "");
-					blocks.push_back(ContextBlock {
-						.content = suffix,
-						.flags { ContextBlockFlag::Partial },
-						.sequenceSlots = continuedBlock.sequenceSlots,
-						.responseId = responseId,
-						.subMessageId = {},
-					});
-				}
-			}
-			else */
-			{
-				std::vector<ContextBlock> responseBlocks;
-				responseBlocks = CreateResponseBlocks(generatedResponses);
-
-				if (isContinuation and non_empty(responseBlocks) and responseBlocks.front().is_stub())
-					responseBlocks.erase(responseBlocks.begin()); // Drop prefix stub
-
-				for (auto& block : responseBlocks)
-				{
-					block.sequenceSlots = { SequenceSlot::Shared };
-					block.turn = current_turn;
-					_contextState.AppendBlock(block);
-				}
+				block.sequenceSlots = { SequenceSlot::Shared };
+				block.turn = current_turn;
+				_contextState.AppendBlock(block);
 			}
 		}
 		else
@@ -1072,8 +1045,7 @@ namespace fig::llm
 /**/			varText = rtrim(varText);
 /**/
 /**/			_resultQueue.push(MessagePiece {
-/**/				.responseId = _CreateUUID(),
-/**/				.subMessageId = _CreateUUID(),
+/**/				.id = { _CreateUUID(), _CreateUUID() },
 /**/				.identifier = "",
 /**/				.content = varText,
 /**/				.role = Role::System,
@@ -1120,7 +1092,7 @@ namespace fig::llm
 			r = __Instigate(task.role, task.msgType, task.msgCount, task.flags.IsSet(LLMTaskFlag::InsistDialogue), task.flags.IsSet(LLMTaskFlag::AllowNarration), prepareArgs, generateArgs);
 			break;
 		case LLMTaskType::Continue:
-			r = __Continue(task.responseId, task.subMessageId, task.flags.IsSet(LLMTaskFlag::ExtendMessage), prepareArgs, generateArgs);
+			r = __Continue(task.responseId, task.flags.IsSet(LLMTaskFlag::ExtendMessage), prepareArgs, generateArgs);
 			break;
 		default:
 			return false; // Undefined
@@ -1281,11 +1253,10 @@ namespace fig::llm
 			return false;
 
 		int32_t current_turn = GetCurrentTurn();
-		fig::uuid subMessageId = _CreateUUID();
 
 		LockAndDo([&] {
 			_resultQueue.push(MessagePiece {
-				.subMessageId = subMessageId,
+				.id { _CreateUUID(), _CreateUUID() },
 				.identifier = "system",
 				.content = message,
 				.role = Role::System,
@@ -1378,9 +1349,7 @@ namespace fig::llm
 
 		auto current_turn = IncrementTurnCounter();
 
-		auto subMessages = ChatFormatter::ProcessMessage(message)
-			| std::views::transform([](auto&& m) { return MessageWithType { m.msgType, m.content }; })
-			| std::ranges::to<std::vector>();
+		auto subMessages = ChatFormatter::ProcessMessage(message);
 
 		__PushMessages(Role::User, subMessages, {}, 0);
 
@@ -1407,8 +1376,8 @@ namespace fig::llm
 
 	bool LLMInstance::__PushMessage(Role role, MessageType msgType, fig::string_view message, LLMTaskFlags flags, int32_t ttl)
 	{
-		std::vector<MessageWithType> messages {
-			MessageWithType {
+		std::vector<Message> messages {
+			Message {
 				.msgType { msgType },
 				.content { message },
 			},
@@ -1416,18 +1385,12 @@ namespace fig::llm
 		return __PushMessages(role, messages, flags, ttl);
 	}
 
-	bool LLMInstance::__PushMessages(fig::chat::Role role, const std::vector<MessageWithType>& messages, LLMTaskFlags flags, int32_t ttl)
+	bool LLMInstance::__PushMessages(fig::chat::Role role, const std::vector<Message>& messages, LLMTaskFlags flags, int32_t ttl)
 	{
 		bool bVisible = not flags.IsSet(LLMTaskFlag::HiddenMessage);
 		bool bAllowTTS = flags.IsSet(LLMTaskFlag::AllowTTS);
 
 		auto subMessages = messages
-			| std::views::transform([](auto&& m) { 
-				return ChatFormatter::MessagePiece {
-					.msgType = m.msgType,
-					.content = m.content,
-				};
-			})
 			| std::ranges::to<std::vector>();
 		
 		fig::string identifier = GetIdentifierOf(role);
@@ -1454,8 +1417,7 @@ namespace fig::llm
 					auto& subMessage = subMessages[subMessageIndex];
 					auto subIndex = subMessageIndex++;
 					_resultQueue.push(MessagePiece {
-						.responseId = block.responseId,
-						.subMessageId = block.subMessageId,
+						.id = block.id,
 						.identifier = identifier,
 						.content = ChatFormatter::Wrap(subMessage.content, subMessage.msgType), //! @hmm
 						.role = role,
@@ -1465,7 +1427,7 @@ namespace fig::llm
 						.turn = current_turn,
 						.subMessageIndex = subIndex,
 					});
-					_activeResponseIds.insert({ block.responseId, block.subMessageId });
+					_activeResponseIds.insert(block.id);
 				}
 			}
 		};
@@ -1486,14 +1448,14 @@ namespace fig::llm
 
 		LockAndDo([&] {
 			_contextState.AppendBlock(ContextBlock {
+				.id { responseId },
 				.role = Role::Director,
+				.msgType = MessageType::Direction,
 				.content = instruction,
 				.flags {},
 				.sequenceSlots { SequenceSlot::Shared },
 				.turn = turn,
 				.ttl = 8,
-				.responseId = responseId,
-				.subMessageId = {},
 			});
 		}, _stateMutex);
 
@@ -1545,7 +1507,7 @@ namespace fig::llm
 		return true;
 	}
 
-	bool LLMInstance::__Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs)
+	bool LLMInstance::__Continue(fig::uuid responseId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs)
 	{
 		auto blocks = _contextState.GetBlocks()
 			| std::views::reverse
@@ -1555,7 +1517,7 @@ namespace fig::llm
 		if (itBlock == std::ranges::end(blocks))
 			return false; // Nothing to continue
 
-		if ((*itBlock).responseId != responseId)
+		if ((*itBlock).id.responseId != responseId)
 			return false; // Not the intended message
 
 		bool bComplete;
@@ -1574,6 +1536,7 @@ namespace fig::llm
 		ContextBlock newBlock = (*itBlock); // Copy block
 		newBlock.flags.Unset({ ContextBlockFlag::Cached, ContextBlockFlag::Discard });
 		newBlock.flags.Set({ ContextBlockFlag::Contination, ContextBlockFlag::Partial });
+		fig::uuid subMessageId = newBlock.id.subMessageId;
 
 		if (extend && bComplete)
 		{
@@ -1663,7 +1626,7 @@ namespace fig::llm
 		return true;
 	}
 
-	std::vector<RemovedMessage> LLMInstance::DiscardBlocks(int numMessages)
+	std::vector<Message> LLMInstance::DiscardBlocks(int numMessages)
 	{
 		if (!IsReadyAndAvailable() || numMessages < 1)
 			return {};
@@ -1674,7 +1637,7 @@ namespace fig::llm
 
 		auto& blocks = _contextState.GetBlocks();
 
-		std::vector<RemovedMessage> removedMsgs;
+		std::vector<Message> removedMsgs;
 		removedMsgs.reserve(numMessages);
 		int32_t numDiscarded = 0;
 		for (auto& block : blocks | std::views::reverse)
@@ -1683,11 +1646,10 @@ namespace fig::llm
 				continue;
 
 			block.Discard();
-			removedMsgs.push_back(RemovedMessage {
-				block.responseId,
-				block.subMessageId,
-				block.content,
-				block.role,
+			removedMsgs.push_back(Message {
+				.id = block.id,
+				.role = block.role,
+				.content = block.content,
 			});
 
 			if (++numDiscarded >= numMessages)
@@ -1698,12 +1660,12 @@ namespace fig::llm
 
 		LockAndDo([this, &removedMsgs] {
 			for (auto& removedMsg : removedMsgs)
-				_removedMessages.push_back({ removedMsg.responseId, removedMsg.subMessageId });
+				_removedMessages.push_back(removedMsg.id);
 		}, _resultMutex);
 		return removedMsgs;
 	}
 	
-	std::vector<RemovedMessage> LLMInstance::EraseMessages(int32_t count)
+	std::vector<Message> LLMInstance::EraseMessages(int32_t count)
 	{
 		if (!IsReadyAndAvailable() or count <= 0)
 			return {};
@@ -1726,7 +1688,7 @@ namespace fig::llm
 		return DiscardBlocks(discard_count);
 	}
 
-	std::vector<RemovedMessage> LLMInstance::EraseLastResponse()
+	std::vector<Message> LLMInstance::EraseLastResponse()
 	{
 		if (!IsReadyAndAvailable())
 			return {};
@@ -1756,7 +1718,7 @@ namespace fig::llm
 		return DiscardBlocks(discard_count);
 	}
 	
-	std::vector<RemovedMessage> LLMInstance::RollbackUserMessage()
+	std::vector<Message> LLMInstance::RollbackUserMessage()
 	{
 		if (!IsReadyAndAvailable())
 			return {};
@@ -1800,23 +1762,22 @@ namespace fig::llm
 	{
 		auto& blocks = _contextState.GetBlocks();
 
-		std::vector<RemovedMessage> removedMsgs;
+		std::vector<Message> removedMsgs;
 		removedMsgs.reserve(blocks.size());
 		for (auto& block : blocks | std::views::reverse)
 		{
-			if (non_empty(block.responseId) and non_empty(block.subMessageId))
+			if (non_empty(block.id))
 			{
-				removedMsgs.push_back(RemovedMessage {
-					block.responseId,
-					block.subMessageId,
-					block.content,
-					block.role,
+				removedMsgs.push_back(Message {
+					.id = block.id,
+					.role = block.role,
+					.content = block.content,
 				});
 			}
 		}
 
 		for (auto& removedMsg : removedMsgs)
-			_removedMessages.push_back({ removedMsg.responseId, removedMsg.subMessageId });
+			_removedMessages.push_back(removedMsg.id);
 		_contextState.EraseChat();
 	}
 
@@ -1904,8 +1865,8 @@ namespace fig::llm
 			_activeResponseIds.clear();
 			for (const auto& block : _contextState.GetBlocks())
 			{
-				if (non_empty(block.responseId) and non_empty(block.subMessageId))
-					_activeResponseIds.insert({ block.responseId, block.subMessageId });
+				if (non_empty(block.id))
+					_activeResponseIds.insert(block.id);
 			}
 		}, _resultMutex);
 	}
@@ -2214,7 +2175,7 @@ namespace fig::llm
 			_ctxState->rng.seed(seed);
 	}
 
-	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<ChatFormatter::MessagePiece>& subMessages, Role role, fig::string_view identifier)
+	static std::vector<ContextBlock> CreateResponseBlocks(const std::vector<Message>& subMessages, Role role, fig::string_view identifier)
 	{
 		auto [prefix, suffix] = get_chat_template_prefix_suffix(role, fig::string { identifier });
 		fig::uuid responseId = _CreateUUID();
@@ -2223,10 +2184,9 @@ namespace fig::llm
 
 		// Template prefix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = prefix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		// Messages
@@ -2236,22 +2196,21 @@ namespace fig::llm
 			auto subContent = ChatFormatter::FormatMessage(subMessage.content, identifier, subMessage.msgType);
 
 			blocks.push_back(ContextBlock {
-				.role = role,
+				.id { responseId, _CreateUUID() },
+				.role { role },
+				.msgType { subMessage.msgType },
 				.name { identifier },
-				.content = subContent,
+				.content { subContent },
 				.tokens {},
 				.flags { ContextBlockFlag::Partial },
-				.responseId = responseId,
-				.subMessageId = _CreateUUID(),
 			});
 		}
 
 		// Template suffix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = suffix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		return blocks;
@@ -2271,10 +2230,9 @@ namespace fig::llm
 
 		// Template prefix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = prefix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		// Messages
@@ -2284,22 +2242,21 @@ namespace fig::llm
 			auto subContent = ChatFormatter::FormatMessage(subMessage.content, identifier, subMessage.msgType);
 
 			blocks.push_back(ContextBlock {
-				.role = role,
-				.name = subMessage.identifier,
-				.content = subContent,
+				.id { subMessage.responseId, subMessage.subMessageId },
+				.role { role },
+				.msgType { subMessage.msgType },
+				.name { subMessage.identifier },
+				.content { subContent },
 				.tokens {},
 				.flags { ContextBlockFlag::Partial },
-				.responseId = subMessage.responseId,
-				.subMessageId = subMessage.subMessageId,
 			});
 		}
 
 		// Template suffix
 		blocks.push_back(ContextBlock {
+			.id { responseId },
 			.content = suffix,
 			.flags { ContextBlockFlag::Partial },
-			.responseId = responseId,
-			.subMessageId = {},
 		});
 
 		return blocks;

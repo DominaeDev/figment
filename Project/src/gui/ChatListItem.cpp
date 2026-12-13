@@ -73,9 +73,16 @@ namespace fig::gui
 					fig::uuid speakerId = lastMessage.speakerId;
 					if (speakerId.empty())
 						speakerId = chatInstance.characterIds.front();
-					_primaryCharacterId = speakerId;
+//					_primaryCharacterId = speakerId;
 
-					SetMessage(lastMessage);
+					auto name = Global::GetUserContent().GetCharacterName(speakerId).value_or("Unknown");
+					auto content = truncate(lastMessage.content, 256uz);
+					if (lastMessage.msgType == fig::chat::MessageType::Narration)
+						_pMessage->SetText(content);
+					else if (lastMessage.msgType == fig::chat::MessageType::Action)
+						_pMessage->SetText(std::format("{}: *{}*", name, content));
+					else
+						_pMessage->SetText(std::format("{}: \"{}\"", name, content));
 				}
 				else
 				{
@@ -305,19 +312,6 @@ namespace fig::gui
 	void ChatListItem::SetTime(const fig::string& timeString)
 	{
 		_pTimestamp->SetTextAndResize(timeString);
-	}
-
-	void ChatListItem::SetMessage(const fig::data::ChatMessage& message)
-	{
-		auto name = Global::GetUserContent().GetCharacterName(_primaryCharacterId).value_or("Unknown");
-		auto content = truncate(message.content, 256uz);
-
-		if (message.msgType == fig::chat::MessageType::Narration)
-			_pMessage->SetText(content);
-		else if (message.msgType == fig::chat::MessageType::Action)
-			_pMessage->SetText(std::format("{}: *{}*", name, content));
-		else
-			_pMessage->SetText(std::format("{}: \"{}\"", name, content));
 	}
 
 	void ChatListItem::SetPortrait(const fig::uuid& characterId)

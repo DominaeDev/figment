@@ -10,7 +10,7 @@
 
 namespace fig::gui
 {
-	class ChatMessage;
+	class ChatMessageWidget;
 	class VerticalScrollSizer;
 	class VerticalGradient;
 
@@ -36,11 +36,11 @@ namespace fig::gui
 		void OnRenderMask(fig::renderer_ptr pRenderer, fig::sdl::Texture& texture) override;
 
 	private:
-		ChatMessage* CreateMessage(const fig::uuid& characterId, fig::chat::Role role, fig::chat::MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete);
+		ChatMessageWidget* CreateMessage(const fig::uuid& characterId, fig::chat::Role role, fig::chat::MessageType msgType, string_cref message, bool bShowAvatar, bool bIsComplete);
 		bool HandleMouseWheel(SDL_MouseWheelEvent event);
 		void RefreshActive();
 
-		void OnMessageEvent(const fig::chat::ChatMessageEvent& event);
+		void OnMessageEvent(const fig::chat::MessagePollerEvent& event);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
 
 	private:
@@ -53,7 +53,7 @@ namespace fig::gui
 			fig::chat::Role role { fig::chat::Role::Undefined };
 			fig::uuid characterId;
 			fig::string chatId;
-			fig::observer_ptr<ChatMessage> pControl {};
+			fig::observer_ptr<ChatMessageWidget> pControl {};
 			int32_t audioId {};
 		};
 		std::vector<MessageEntry> _messages {};

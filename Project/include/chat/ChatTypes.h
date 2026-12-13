@@ -95,11 +95,21 @@ namespace fig::chat
 		std::pair { MessageType::StateReport,	"report" },
 	};
 
+	struct MessageId
+	{
+		fig::uuid responseId;
+		fig::uuid subMessageId;
+
+		constexpr bool operator==(const MessageId& other) const noexcept { return responseId == other.responseId and subMessageId == other.subMessageId; }
+		constexpr bool operator!=(const MessageId& other) const noexcept { return !((*this) == other); }
+		std::weak_ordering operator<=>(const MessageId& other) const = default;
+		constexpr bool empty() const noexcept { return responseId.empty(); };
+	};
+
 	struct MessagePiece
 	{
-		fig::uuid responseId;		// response block
-		fig::uuid subMessageId;		// shared id for pieces of the same message type
-		fig::string identifier {};	// who said this?
+		MessageId id;
+		fig::string identifier {};
 		fig::string content {};
 		fig::chat::Role role = fig::chat::Role::Undefined;
 		fig::chat::MessageType msgType = fig::chat::MessageType::Undefined;
@@ -109,20 +119,14 @@ namespace fig::chat
 		int32_t subMessageIndex {};
 	};
 
-	struct RemovedMessage
+	struct Message
 	{
-		fig::uuid responseId;
-		fig::uuid subMessageId;
-		fig::string content;
-		Role role;
+		fig::chat::MessageId id {};
+		fig::chat::MessageType msgType {};
+		fig::chat::Role role {};
+		fig::string content {};
+		int32_t turn {};
+		int32_t subTurn {};
 	};
 
-	struct MessageId
-	{
-		fig::uuid responseId;
-		fig::uuid subMessageId;
-
-		std::weak_ordering operator<=>(const MessageId& other) const = default;
-		constexpr bool empty() const noexcept { return responseId.empty(); };
-	};
 }

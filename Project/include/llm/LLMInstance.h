@@ -18,7 +18,7 @@ namespace fig::llm
 	struct LLMChatArguments
 	{
 		std::weak_ptr<fig::chat::ChatSession> wpSession;
-		std::vector<fig::data::ChatMessage> history;
+		std::vector<fig::chat::Message> history;
 		fig::chat::ChatOptions options;
 		int32_t narrationCooldownDuration = Constants::Chat::DefaultNarratorCooldown;
 	};
@@ -59,9 +59,9 @@ namespace fig::llm
 		bool PushMessage(fig::chat::Role role, fig::chat::MessageType msgType, fig::string_view message, LLMTaskFlags flags = {}, int ttl = 0);
 		bool Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount = 0, bool bInsistDialogue = false, bool bAllowNarration = false);
 		bool Instruct(fig::string message, bool bInstigate, bool bInsistDialogue = false);
-		std::vector<fig::chat::RemovedMessage> EraseMessages(int32_t count);
-		std::vector<fig::chat::RemovedMessage> EraseLastResponse();
-		std::vector<fig::chat::RemovedMessage> RollbackUserMessage();
+		std::vector<fig::chat::Message> EraseMessages(int32_t count);
+		std::vector<fig::chat::Message> EraseLastResponse();
+		std::vector<fig::chat::Message> RollbackUserMessage();
 
 		bool ResetChat(int seed = -1);
 		bool Reseed(uint32_t seed = 0xFFFFFFFF);
@@ -83,7 +83,7 @@ namespace fig::llm
 		bool PushNarration(const fig::string& message);
 		bool PushUserMessage(const fig::string& message); // User-facing message
 		
-		std::vector<fig::chat::RemovedMessage> DiscardBlocks(int numMessages = 1);
+		std::vector<fig::chat::Message> DiscardBlocks(int numMessages = 1);
 		void EraseAllMessages_NoLock();
 
 	public:
@@ -186,16 +186,10 @@ namespace fig::llm
 		bool __SendMessage(fig::string message, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		bool __Instruct(fig::string instruction, LLMTaskFlags flags);
 		bool __Instigate(fig::chat::Role role, fig::chat::MessageType msgType, int messageCount, bool bInsistDialogue, bool bAllowNarration, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
-		bool __Continue(fig::uuid responseId, fig::uuid subMessageId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
+		bool __Continue(fig::uuid responseId, bool extend, PrepareArguments& prepareArgs, GenerateArguments& generateArgs);
 		
-		struct MessageWithType
-		{
-			fig::chat::MessageType msgType;
-			fig::string content;
-		};
-
 		bool __PushMessage(fig::chat::Role role, fig::chat::MessageType msgType, fig::string_view message, LLMTaskFlags flags, int32_t ttl);
-		bool __PushMessages(fig::chat::Role role, const std::vector<MessageWithType>& messages, LLMTaskFlags flags, int32_t ttl);
+		bool __PushMessages(fig::chat::Role role, const std::vector<fig::chat::Message>& messages, LLMTaskFlags flags, int32_t ttl);
 
 		void Panic(InternalError error, const fig::string& message);
 

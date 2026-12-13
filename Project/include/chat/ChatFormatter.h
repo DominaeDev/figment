@@ -32,19 +32,12 @@ namespace fig::chat
 		static MessageType GetMessageTypeForTag(fig::string_view tag);
 		static void StripEndTag(fig::string& message) noexcept;
 
-		struct MessagePiece
-		{
-			MessageType msgType = MessageType::Undefined;
-			fig::string content;
-		};
-
-		static std::vector<MessagePiece> AnalyseMessage(fig::string_view message) noexcept;
-		static std::vector<MessagePiece> AnalyseMessage(fig::string_view message, MessageType quotedMsgType, MessageType asteriskMsgType, MessageType defaultMsgType) noexcept;
+		static std::vector<Message> AnalyseMessage(fig::string_view message) noexcept;
+		static std::vector<Message> AnalyseMessage(fig::string_view message, MessageType quotedMsgType, MessageType asteriskMsgType, MessageType defaultMsgType) noexcept;
 
 		static fig::string FormatMessage(fig::string_view message, fig::string_view identifier, MessageType msgType) noexcept;
-		static std::vector<MessagePiece> ProcessMessage(fig::string_view message) noexcept;
-		static std::pair<fig::string, std::vector<MessagePiece>> ProcessMessage(fig::string_view message, fig::string_view identifier) noexcept;
+		static std::vector<Message> UnformatMessage(fig::string_view text) noexcept;
+		static std::vector<Message> ProcessMessage(fig::string_view message) noexcept;
 		static fig::string CreateMessagePrefix(fig::string_view identifier, MessageType msgType) noexcept;
-		static std::vector<MessagePiece> UnformatMessage(fig::string_view text) noexcept;
 	};
 }

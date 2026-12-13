@@ -36,24 +36,23 @@ namespace fig::chat
 					if (msgId.empty())
 						continue; // Not a message
 
-					NotifyObservers(ChatMessageEvent {
-						.type = ChatMessageEvent::Type::RemovedMessage,
+					NotifyObservers(MessagePollerEvent {
+						.type = MessagePollerEvent::Type::RemovedMessage,
 						.msgId = msgId,
 					});
 				}
 
 				for (auto& piece : pieces)
 				{
-					if (piece.responseId.empty())
+					if (piece.id.responseId.empty())
 						continue; // Not a message
 
 					ChatFormatter::UnwrapInplace(piece.content, piece.msgType);
 
-					if (auto itMsg = _messages.find(piece.subMessageId); itMsg != _messages.end())
+					if (auto itMsg = _messages.find(piece.id.subMessageId); itMsg != _messages.end())
 					{
 						// Append piece
 						auto& entry = itMsg->second;
-
 
 						entry.role = piece.role;
 						entry.msgType = piece.msgType;
@@ -61,30 +60,30 @@ namespace fig::chat
 						entry.subTurn = piece.subMessageIndex;
 						entry.content += piece.content;
 
-						NotifyObservers(ChatMessageEvent {
-							.type = ChatMessageEvent::Type::ModifiedMessage,
-							.msgId = { piece.responseId, piece.subMessageId },
+						NotifyObservers(MessagePollerEvent {
+							.type = MessagePollerEvent::Type::ModifiedMessage,
+							.msgId = piece.id,
 							.content = entry.content,
 							.msgPiece = piece,
 						});
 
 					}
-					else if (piece.endOfMessage or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
+					else if (piece.endOfMessage 
+						or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
 					{
 						// New message
-						auto& entry = _messages[piece.subMessageId] = ChatMessage {
-							.responseId = piece.responseId,
-							.subMessageId = piece.subMessageId,
+						auto& entry = _messages[piece.id.subMessageId] = fig::chat::Message {
+							.id = piece.id,
 							.msgType = piece.msgType,
 							.role = piece.role,
+							.content = piece.content,
 							.turn = piece.turn,
 							.subTurn = piece.subMessageIndex,
-							.content = piece.content,
 						};
 
-						NotifyObservers(ChatMessageEvent {
-							.type = ChatMessageEvent::Type::NewMessage,
-							.msgId = { piece.responseId, piece.subMessageId },
+						NotifyObservers(MessagePollerEvent {
+							.type = MessagePollerEvent::Type::NewMessage,
+							.msgId = piece.id,
 							.content = entry.content,
 							.msgPiece = piece,
 						});
@@ -97,7 +96,7 @@ namespace fig::chat
 		}
 	}
 
-	void MessagePoller::NotifyObservers(ChatMessageEvent&& event)
+	void MessagePoller::NotifyObservers(MessagePollerEvent&& event)
 	{
 		for (auto& observer : _observers)
 		{
@@ -106,7 +105,7 @@ namespace fig::chat
 		}
 	}
 
-	MessagePoller::CallbackId MessagePoller::RegisterObserver(ChatMessageEventDelegate fnDelegate)
+	MessagePoller::CallbackId MessagePoller::RegisterObserver(MessagePollerDelegate fnDelegate)
 	{
 		_observers.emplace(_nextCallbackId, std::move(fnDelegate));
 		return _nextCallbackId++;

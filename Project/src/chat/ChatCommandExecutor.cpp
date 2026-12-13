@@ -88,8 +88,7 @@ namespace fig::chat
 			if (!(ctx.pLLM && ctx.pLLM->IsInitialized()))
 			{
 				static int turn = 0;
-				auto [content, _] = ChatFormatter::ProcessMessage(cmd.text, "");
-				auto msgType = ChatFormatter::DetectMessageType(content);
+				auto msgType = ChatFormatter::DetectMessageType(cmd.text);
 				ctx.pChatScroll->AddDummyMessage(turn % 2 == 0 ? "@USR" : "@BOT", turn % 2 == 0 ? Role::User : Role::Bot1, msgType, cmd.text);
 				++turn;
 				return true;

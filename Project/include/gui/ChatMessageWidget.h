@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "chat/ChatTypes.h"
 #include "gui/Control.h"
@@ -10,10 +10,10 @@ namespace fig::gui
 	class StaticText;
 	class TexturedBorderRenderer;
 
-	class ChatMessage : public Control
+	class ChatMessageWidget : public Control
 	{
 	public:
-		ChatMessage(ControlPtr pParent, fig::chat::Role role, const fig::uuid& characterId, fig::string name, fig::chat::MessageType msgType, bool bShowAvatar);
+		ChatMessageWidget(ControlPtr pParent, fig::chat::Role role, const fig::uuid& characterId, fig::string name, fig::chat::MessageType msgType, bool bShowAvatar);
 
 		void SetName(string_cref name);
 		void SetMessage(fig::string text, bool complete = false);

@@ -2,7 +2,7 @@
 
 #include "Figment.h"
 #include "chat/ChatTypes.h"
-#include "data/ChatMessage.h"
+#include "data/ChatLogMessage.h"
 #include "util/SearchIndex.h"
 
 namespace fig::data
@@ -13,12 +13,12 @@ namespace fig::data
 		void SetTitle(const fig::string& title);
 		const fig::string& GetTitle() const noexcept { return _title; }
 
-		void AddMessage(ChatMessage&& message) noexcept;
-		void AddMessage(const ChatMessage& message) noexcept;
+		void AddMessage(ChatLogMessage&& message) noexcept;
+		void AddMessage(const ChatLogMessage& message) noexcept;
 		size_t RemoveMessage(const fig::chat::MessageId& msgId) noexcept;
 		void ClearMessages() noexcept;
 
-		const std::vector<ChatMessage>& GetMessages() const noexcept { return _messages; }
+		const std::vector<ChatLogMessage>& GetMessages() const noexcept { return _messages; }
 		const SearchIndex& GetSearchIndex() const noexcept { return _searchIndex; }
 		void AddSearchTerm(const fig::string& term) noexcept;
 		void RefreshSearchIndex();
@@ -27,7 +27,7 @@ namespace fig::data
 
 	private:
 		fig::string _title;
-		std::vector<ChatMessage> _messages;
+		std::vector<ChatLogMessage> _messages;
 		SearchIndex _searchIndex;
 
 	public:

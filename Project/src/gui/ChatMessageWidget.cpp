@@ -1,5 +1,5 @@
 ﻿#include <pch.h>
-#include "gui/ChatMessage.h"
+#include "gui/ChatMessageWidget.h"
 
 #include "gui/GUICommon.h"
 #include "gui/CustomRenderers.h"
@@ -36,7 +36,7 @@ using namespace fig::chat;
 
 namespace fig::gui
 {
-	ChatMessage::ChatMessage(ControlPtr pParent, Role role, const fig::uuid& characterId, fig::string name, MessageType msgType, bool bShowAvatar) : Control(pParent),
+	ChatMessageWidget::ChatMessageWidget(ControlPtr pParent, Role role, const fig::uuid& characterId, fig::string name, MessageType msgType, bool bShowAvatar) : Control(pParent),
 		_name(name),
 		_messageType(msgType),
 		_role(role),
@@ -145,12 +145,12 @@ namespace fig::gui
 		}
 	}
 
-	void ChatMessage::SetName(string_cref name)
+	void ChatMessageWidget::SetName(string_cref name)
 	{
 		_name = name;
 	}
 
-	void ChatMessage::SetMessage(fig::string text, bool complete)
+	void ChatMessageWidget::SetMessage(fig::string text, bool complete)
 	{
 		bool bDialogue = (_style & Style::Dialogue) == Style::Dialogue;
 		bool bRight = (_style & Style::Right) == Style::Right;
@@ -194,13 +194,13 @@ namespace fig::gui
 		InvalidateLayout();
 	}
 
-	void ChatMessage::AppendMessage(const fig::string& text, bool complete)
+	void ChatMessageWidget::AppendMessage(const fig::string& text, bool complete)
 	{
 		if (_pMessageText)
 			SetMessage(_message + text, complete);
 	}
 
-	void ChatMessage::SetActive(bool bActive)
+	void ChatMessageWidget::SetActive(bool bActive)
 	{
 		if (_bActive == bActive)
 			return;
@@ -209,12 +209,12 @@ namespace fig::gui
 		RefreshColors();
 	}
 
-	void ChatMessage::SetColors(const fig::gui::color_triple& colors)
+	void ChatMessageWidget::SetColors(const fig::gui::color_triple& colors)
 	{
 		SetColors(colors.background, colors.foreground, colors.border);
 	}
 
-	void ChatMessage::SetColors(fig::color_ref bgColor, fig::color_ref fgColor, fig::color_ref borderColor)
+	void ChatMessageWidget::SetColors(fig::color_ref bgColor, fig::color_ref fgColor, fig::color_ref borderColor)
 	{
 		_bgColor = bgColor;
 		_borderColor = borderColor;
@@ -226,7 +226,7 @@ namespace fig::gui
 		RefreshColors();
 	}
 
-	void ChatMessage::RefreshColors()
+	void ChatMessageWidget::RefreshColors()
 	{
 		const uint8_t fadedAlpha = 180;
 		bool bDialogue = (_style & Style::Dialogue) == Style::Dialogue;

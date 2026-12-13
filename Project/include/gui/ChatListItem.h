@@ -9,7 +9,6 @@ namespace fig::data
 {
 	class ChatLog;
 	struct ChatInstance;
-	struct ChatMessage;
 }
 
 namespace fig::io
@@ -44,12 +43,10 @@ namespace fig::gui
 
 		void SetTitle(const fig::string& title);
 		void SetTime(const fig::string& timeString);
-		void SetMessage(const fig::data::ChatMessage& msg);
 		void SetPortrait(const fig::uuid& characterId);
 
 	protected:
 		void OnUpdate(float fElapsed);
-
 		void OnSize() override;
 		EventResult OnEvent(fig::event& event);
 

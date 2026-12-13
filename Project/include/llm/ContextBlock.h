@@ -21,7 +21,9 @@ namespace fig::llm
 
 	struct ContextBlock
 	{
-		fig::chat::Role role = fig::chat::Role::Undefined;
+		fig::chat::MessageId id {};
+		fig::chat::Role role { fig::chat::Role::Undefined };
+		fig::chat::MessageType msgType {};
 		fig::string name;
 		fig::string content;
 		std::vector<int32_t> tokens;
@@ -31,8 +33,6 @@ namespace fig::llm
 		SequenceSlots sequenceSlots = SequenceSlots::None;
 		int turn = -1;
 		int ttl = 0;
-		fig::uuid responseId;
-		fig::uuid subMessageId;
 
 		constexpr int32_t length() const { return (int32_t)(tokens.size()); }
 		constexpr bool is_static() const { return flags.IsSet(ContextBlockFlag::Static); }
@@ -44,8 +44,8 @@ namespace fig::llm
 		constexpr bool is_continuation() const { return flags.IsSet(ContextBlockFlag::Contination); }
 		constexpr bool is_direction() const { return not is_static() and role == fig::chat::Role::Director; }
 		constexpr bool is_partial() const { return flags.IsSet(ContextBlockFlag::Partial); }
-		constexpr bool is_stub() const { return flags.IsSet(ContextBlockFlag::Partial) and subMessageId.empty(); }
-		constexpr bool is_message() const { return non_empty(subMessageId) and not (is_static() or is_direction() or is_stub()); }
+		constexpr bool is_stub() const { return flags.IsSet(ContextBlockFlag::Partial) and id.subMessageId.empty(); }
+		constexpr bool is_message() const { return non_empty(id.subMessageId) and not (is_static() or is_direction() or is_stub()); }
 
 		Sequence get_any_sequence_id() const noexcept;
 		[[nodiscard]] Sequences get_sequence_ids(int32_t n_seq_max) const noexcept;

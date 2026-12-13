@@ -5,7 +5,7 @@
 #include "gui/GUICommon.h"
 #include "gui/CustomRenderers.h"
 #include "gui/ChatScroll.h"
-#include "gui/ChatMessage.h"
+#include "gui/ChatMessageWidget.h"
 #include "gui/StatusBar.h"
 #include "gui/AppResources.h"
 #include "gui/VariableList.h"

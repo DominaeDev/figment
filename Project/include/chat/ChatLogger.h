@@ -17,11 +17,11 @@ namespace fig::chat
 		bool Load();
 		bool Save();
 		void Clear();
-		const std::vector<fig::data::ChatMessage>& GetLogMessages() const noexcept;
+		constexpr const fig::data::ChatLog& GetLog() const noexcept { return _log; }
 		bool IsModified() const { return _bModified; }
 
 	private:
-		void OnMessageEvent(const ChatMessageEvent& event);
+		void OnMessageEvent(const MessagePollerEvent& event);
 		fig::uuid GetLastMessageId();
 		
 		fig::uuid _assetId;
