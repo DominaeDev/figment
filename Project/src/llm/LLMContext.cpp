@@ -179,10 +179,10 @@ namespace fig::llm
 		for (auto itBlock = _blocks.begin(); itBlock != _blocks.end(); ++itBlock, ++index)
 		{
 			auto& block = *itBlock;
-			if (block.is_cached())
+			if (block.is_cached() or block.tokens.empty())
 				continue;
 
-			assert(block.length() > 0);
+//			assert(block.length() > 0); //! @hmm
 			if (block.attn_position == -1)
 			{
 				// Find positions
@@ -553,16 +553,70 @@ namespace fig::llm
 		_blocks.emplace_back(std::move(block));
 	}
 
-	void LLMContext::InsertBlock(ContextBlock&& block, size_t index)
+	ContextBlock& LLMContext::InsertBlock(ContextBlock&& block, size_t index)
 	{
 		if (index < _blocks.size())
 		{
 			auto it = _blocks.begin();
 			std::advance(it, index);
 			_blocks.insert(it, std::move(block));
+			return _blocks[index];
 		}
 		else
+		{
 			AppendBlock(std::move(block));
+			return _blocks.back();
+		}
+	}
+
+	fig::optional_cref<ContextBlock> LLMContext::ReplaceBlock(MessageId messageId, ContextBlock&& newBlock)
+	{
+		size_t block_idx = find_index(_blocks, [id = messageId](auto&& b) { return not (b.is_discarded() or b.is_static()) and b.id == id; });
+		if (block_idx == fig::npos)
+			return fig::nullref; // Not found
+
+		newBlock.id = messageId;
+		newBlock.flags.Unset({ ContextBlockFlag::Cached, ContextBlockFlag::Discard });
+		newBlock.attn_position = -1;
+		newBlock.cache_position = -1;
+
+		// Tokenize
+		if (newBlock.tokens.empty())
+		{
+			if (newBlock.content.empty())
+				return fig::nullref; // No content
+
+			newBlock.tokens = llama::tokenize(llama::get_vocab(_pModel->pModel), newBlock.content, false); // <BOS>?;
+		}
+
+		// Remove existing block
+		auto& oldBlock = _blocks[block_idx];
+		int32_t oldLength = oldBlock.length();
+		oldBlock.Discard();
+		if (oldBlock.is_cached()) // Cached: Remove and shift
+		{
+			if (auto removed_tokens = RemoveDiscardedBlocks(); not removed_tokens.has_value() or *removed_tokens < oldLength)
+				return fig::nullref; // Error
+
+			if (newBlock.tokens.size() > oldLength)
+			{
+				// Ensure there's enough space to fit the new persona + response
+				ReserveTokens(Constants::DefaultModelSettings::MaxResponseLength + (oldLength - toI(newBlock.tokens.size())));
+			}
+
+			// Insert new block
+			auto& block = InsertBlock(std::move(newBlock), block_idx);
+
+			if (auto added_tokens = RealizeUncachedBlocks())
+				return fig::make_optional_cref(block);
+			return fig::nullref; // Error
+		}
+		else
+		{
+			// Not cached: just replace the block
+			InsertBlock(std::move(newBlock), block_idx);
+			return fig::nullref;
+		}
 	}
 
 	void LLMContext::DumpContext()

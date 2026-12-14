@@ -158,6 +158,7 @@ namespace fig::gui
 			pMessage->SetY(-1000); // Move off-screen
 			pMessage->SetMessage(message, bIsComplete);
 			pMessage->SetColors(color_triple { Color::MessageBackgroundDefault, Color::MessageForegroundDefault, Color::MessageBorderDefault });
+			pMessage->SetRightClickDelegate([this, pThis = pMessage] { OnRightClickedMessage(pThis); });
 			GetSizer()->Add(pMessage, 0, SizerFlag::Expand);
 			return pMessage;
 		}

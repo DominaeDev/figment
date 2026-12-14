@@ -284,7 +284,8 @@ namespace fig::llm
 		auto& settings = _modelState->settings;
 
 		llama_context_params ctx_params = llama_context_default_params();
-		int32_t n_ctx = std::min(llama_model_n_ctx_train(_modelState->pModel), static_cast<int32_t>(settings.model.contextSize));
+//		int32_t n_ctx = std::min(llama_model_n_ctx_train(_modelState->pModel), static_cast<int32_t>(settings.model.contextSize));
+		int32_t n_ctx = static_cast<int32_t>(settings.model.contextSize);
 		int32_t n_seq_max = settings.model.maxSequences;
 		ctx_params.n_ctx = n_ctx;
 		ctx_params.n_seq_max = n_seq_max;

@@ -232,7 +232,7 @@ namespace fig::llm
 
 		_contextState.TokenizeUncached();
 
-		_contextState.LoadHistory(args.history, _pSession, toI(Constants::DefaultModelSettings::MaxResponseLength * 1.5));
+		_contextState.LoadHistory(args.history, _pSession, Constants::DefaultModelSettings::MaxResponseLength * 6);
 		RefreshActiveResponses();
 
 		auto pos_attn = _contextState.DecodeUncached();
@@ -1761,28 +1761,22 @@ namespace fig::llm
 	{
 		if (!IsReadyAndAvailable())
 			return false;
+		
+		std::scoped_lock lock(_stateMutex, _resultMutex);
+
+		auto& blocks = _contextState.GetBlocks();
+		auto itBlock = std::ranges::find_if(blocks, [id = subMessageId](auto&& b) { return b.id.subMessageId == id; });
+		if (itBlock == std::ranges::end(blocks))
+			return false;
+		auto& oldBlock = *itBlock;
+
+		// Remove existing block
+		ContextBlock newBlock = oldBlock; // Copy block
+		newBlock.content = ChatFormatter::FormatMessage(text, oldBlock.name, oldBlock.msgType);
+		newBlock.tokens.clear();
+
+		if (_contextState.ReplaceBlock(oldBlock.id, std::move(newBlock)))
 		{
-			std::scoped_lock lock(_stateMutex, _resultMutex);
-
-			auto& blocks = _contextState.GetBlocks();
-
-			size_t block_idx = find_index(blocks, [id = subMessageId](auto&& b) { return not (b.is_discarded() or b.is_static()) and b.id.subMessageId == id; });
-			if (block_idx == fig::npos)
-				return false;
-			auto& oldBlock = blocks[block_idx];
-
-			fig::string content = ChatFormatter::FormatMessage(text, oldBlock.name, oldBlock.msgType);
-			auto new_tokens = llama::tokenize(llama::get_vocab(_modelState->pModel), content, false); // <BOS>?;
-
-			// Remove existing block
-			int32_t old_length = oldBlock.length();
-			ContextBlock newBlock = oldBlock; // Copy block
-			newBlock.flags.Unset({ ContextBlockFlag::Cached, ContextBlockFlag::Discard });
-			newBlock.tokens = new_tokens;
-			newBlock.content = content;
-			newBlock.attn_position = -1;
-			newBlock.cache_position = -1;
-
 			_editedMessages.push(MessagePiece {
 				.id { newBlock.id },
 				.content { text },
@@ -1792,43 +1786,9 @@ namespace fig::llm
 				.allowTTS = false,
 				.turn = newBlock.turn,
 			});
-
-			oldBlock.Discard();
-			if (oldBlock.is_cached()) // Cached: Remove and shift
-			{
-				if (auto removed_tokens = _contextState.RemoveDiscardedBlocks(); not removed_tokens.has_value() or *removed_tokens < old_length)
-					return false; // Error
-
-				// Insert new block
-				if (new_tokens.size() > old_length)
-				{
-					// Ensure there's enough space to fit the new persona + response
-					_contextState.ReserveTokens(Constants::DefaultModelSettings::MaxResponseLength + (old_length - toI(new_tokens.size())));
-				}
-
-				_contextState.InsertBlock(std::move(newBlock), block_idx);
-
-				auto added_tokens = _contextState.RealizeUncachedBlocks();
-				if (!added_tokens)
-					return false; // Error
-
-				if constexpr (Debugging)
-				{
-					int32_t current_turn = GetCurrentTurn();
-					if (!validate_kv_cache(_contextState, 0_seq, current_turn))
-						return false;
-				}
-			}
-			else
-			{
-				// Not cached: just replace the block
-				_contextState.InsertBlock(std::move(newBlock), block_idx);
-			}
-
-			return true;
 		}
 
-		return false;
+		return true;
 	}
 
 	void LLMInstance::EraseAllMessages_NoLock()

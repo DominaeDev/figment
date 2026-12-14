@@ -67,7 +67,8 @@ namespace fig::llm
 
 		void AppendBlock(const ContextBlock& block);
 		void AppendBlock(ContextBlock&& block);
-		void InsertBlock(ContextBlock&& block, size_t index);
+		ContextBlock& InsertBlock(ContextBlock&& block, size_t index);
+		fig::optional_cref<ContextBlock> ReplaceBlock(fig::chat::MessageId messageId, ContextBlock&& newBlock);
 		void ClearTokensBelow(int32_t pos);
 
 		// Generation
