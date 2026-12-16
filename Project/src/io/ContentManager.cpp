@@ -270,59 +270,75 @@ namespace fig::io
 
 	fig::expected_ref<fig::sdl::Texture, FileError> UserContentManager::GetSmallPortraitForCharacter(const fig::uuid& characterId, fig::texture_ptr pMask, fig::renderer_ptr pRenderer) noexcept
 	{
+		static const fig::uuid DefaultPortraitId = fig::uuid::from_str("3167bb10-4f2f-41c8-b6cf-cc469a7bf9f9");
+
+		fig::uuid portraitAssetId {};
+
 		auto portraits = _pAssetMngr->FindAssetsOfType(make_asset_type(AssetType::Image, ImageAssetType::SmallPortrait), characterId);
-		if (portraits.empty())
-			return std::unexpected(FileError::NotFound);
-
-		std::ranges::sort(portraits, std::ranges::less(), [](auto&& b) { return b.get().GetOrder(); });
-		auto& portraitAsset = portraits[0].get();
-
-		if (auto cached = GetCachedTexture(pRenderer, portraitAsset.id, pMask))
-			return *cached;
-
-		if (auto try_surface = Get<fig::sdl::Surface>(portraitAsset.id))
+		if (not portraits.empty())
 		{
-			auto& surface = try_surface.value();
+			std::ranges::sort(portraits, std::ranges::less(), [](auto&& b) { return b.get().GetOrder(); });
+			portraitAssetId = portraits.front().get().id;
 
-			if (auto pTexture = SDL_CreateTextureFromSurface(pRenderer, surface.get()))
-			{
-				fig::sdl::Texture texture = fig::sdl::Texture::from_ptr(pTexture);
-
-				if (pMask)
-				{
-					auto priorRenderTarget = SDL_GetRenderTarget(pRenderer);
-
-					// Bake mask into texture
-					fig::texture_ptr pTarget = SDL_CreateTexture(pRenderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, pTexture->w, pTexture->h);
-					SDL_SetRenderTarget(pRenderer, pTarget);
-					SDL_SetRenderDrawColor(pRenderer, 0, 0, 0, 0);
-					SDL_RenderClear(pRenderer);
-					SDL_SetTextureBlendMode(pMask, SDL_BLENDMODE_NONE);
-					SDL_RenderTexture(pRenderer, pMask, NULL, NULL);
-
-					SDL_BlendMode multiplyAlpha = SDL_ComposeCustomBlendMode(
-						SDL_BLENDFACTOR_DST_ALPHA,
-						SDL_BLENDFACTOR_ZERO,
-						SDL_BLENDOPERATION_ADD,
-						SDL_BLENDFACTOR_ZERO,
-						SDL_BLENDFACTOR_ONE,
-						SDL_BLENDOPERATION_ADD
-					);
-
-					SDL_SetTextureBlendMode(pTexture, multiplyAlpha);
-					SDL_RenderTexture(pRenderer, pTexture, NULL, NULL);
-					SDL_SetRenderTarget(pRenderer, priorRenderTarget);
-					SDL_SetTextureBlendMode(pTarget, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
-					texture.reset(pTarget);
-				}
-
-				auto& cache = _cachedTextures[pRenderer][portraitAsset.id];
-				cache[pMask] = std::move(texture);
-				return cache[pMask];
-			}
+		}
+		else
+		{
+			portraitAssetId = DefaultPortraitId;
 		}
 		
-		return std::unexpected(FileError::ReadError);
+		if (auto cached = GetCachedTexture(pRenderer, portraitAssetId, pMask))
+			return *cached;
+
+		fig::sdl::Texture texture {};
+		if (auto try_surface = Get<fig::sdl::Surface>(portraitAssetId))
+		{
+			if (auto pTexture = SDL_CreateTextureFromSurface(pRenderer, (*try_surface).get()))
+				texture = fig::sdl::Texture::from_ptr(pTexture);
+			else
+				return std::unexpected(FileError::ReadError);
+		}
+		else
+		{
+			auto surface = CreateSurfaceFromTexture(pRenderer, AppResources::GetTexture(Resource::PROFILE_DEFAULT_IMAGE),
+				Constants::Chat::SmallPortraitWidth, Constants::Chat::SmallPortraitHeight, ImageFit::Stretch);
+
+			if (auto pTexture = SDL_CreateTextureFromSurface(pRenderer, surface.get()))
+				texture = fig::sdl::Texture::from_ptr(pTexture);
+			else
+				return std::unexpected(FileError::ReadError);
+		}
+
+		if (pMask)
+		{
+			auto priorRenderTarget = SDL_GetRenderTarget(pRenderer);
+
+			// Bake mask into texture
+			fig::texture_ptr pTarget = SDL_CreateTexture(pRenderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, texture.get()->w, texture.get()->h);
+			SDL_SetRenderTarget(pRenderer, pTarget);
+			SDL_SetRenderDrawColor(pRenderer, 0, 0, 0, 0);
+			SDL_RenderClear(pRenderer);
+			SDL_SetTextureBlendMode(pMask, SDL_BLENDMODE_NONE);
+			SDL_RenderTexture(pRenderer, pMask, NULL, NULL);
+
+			SDL_BlendMode multiplyAlpha = SDL_ComposeCustomBlendMode(
+				SDL_BLENDFACTOR_DST_ALPHA,
+				SDL_BLENDFACTOR_ZERO,
+				SDL_BLENDOPERATION_ADD,
+				SDL_BLENDFACTOR_ZERO,
+				SDL_BLENDFACTOR_ONE,
+				SDL_BLENDOPERATION_ADD
+			);
+
+			SDL_SetTextureBlendMode(texture.get(), multiplyAlpha);
+			SDL_RenderTexture(pRenderer, texture.get(), NULL, NULL);
+			SDL_SetRenderTarget(pRenderer, priorRenderTarget);
+			SDL_SetTextureBlendMode(pTarget, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+			texture.reset(pTarget);
+		}
+
+		auto& cache = _cachedTextures[pRenderer][portraitAssetId];
+		cache[pMask] = std::move(texture);
+		return cache[pMask];
 	}
 
 	fig::optional_cref<Asset> UserContentManager::GetBackgroundForCharacter(const fig::uuid& characterId, size_t index) const

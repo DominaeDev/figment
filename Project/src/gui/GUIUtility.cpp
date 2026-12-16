@@ -21,6 +21,8 @@ namespace fig
 			return 3;
 		case SDL_PIXELFORMAT_RGBA32:
 		case SDL_PIXELFORMAT_RGBA8888:
+		case SDL_PIXELFORMAT_ARGB8888:
+		case SDL_PIXELFORMAT_XRGB8888:
 			return 4;
 		default:
 			assert(false);
@@ -497,6 +499,30 @@ namespace fig
 		}
 		SDL_SetRenderTarget(pRenderer, pPrevTarget);
 		return fig::make_cresource<fig::sdl::Surface>(pSurface);
+	}
+
+	fig::sdl::Surface CreateSurfaceFromTexture(fig::renderer_ptr pRenderer, fig::texture_ptr pTexture, int32_t width, int32_t height, ImageFit fit, ScaleMode scaleMode)
+	{
+		SDL_Texture* pTargetTexture = SDL_CreateTexture(pRenderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, pTexture->w, pTexture->h);
+		SDL_Texture* pPreviousTarget = SDL_GetRenderTarget(pRenderer);
+
+		SDL_BlendMode previousBlendMode = SDL_BLENDMODE_BLEND;
+		SDL_GetTextureBlendMode(pTexture, &previousBlendMode);
+		SDL_SetTextureBlendMode(pTexture, SDL_BLENDMODE_NONE);
+
+		SDL_Surface* pSurface = nullptr;
+		if (pTargetTexture and SDL_SetRenderTarget(pRenderer, pTargetTexture))
+		{
+			SDL_RenderTexture(pRenderer, pTexture, nullptr, nullptr);
+			pSurface = SDL_RenderReadPixels(pRenderer, nullptr);
+		}
+
+		SDL_SetRenderTarget(pRenderer, pPreviousTarget);
+		SDL_SetTextureBlendMode(pTexture, previousBlendMode);
+		SDL_DestroyTexture(pTargetTexture);
+
+		auto surface = fig::make_cresource<fig::sdl::Surface>(pSurface);
+		return ScaleSurface(surface, width, height, fit, scaleMode);
 	}
 
 	fig::string TruncateTextByWidth(fig::font& font, fig::string_view text, int32_t maxWidth)
