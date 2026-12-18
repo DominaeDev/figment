@@ -370,7 +370,8 @@ namespace fig::gui
 					pSession->Save();
 
 					// Enqueue TTS
-					if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role))
+					if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role)
+						and Global::GetUserSettings().GetBool(fig::io::UserSetting::TTS::Enabled))
 					{
 						auto characterId = pSession->GetCharacterIdOf(piece.role);
 						if (auto results = Global::GetTTSBackend().Speak(characterId, event.content, piece.id.subMessageId))

@@ -393,6 +393,10 @@ namespace fig::chat
 		if (not empty_or_whitespace(participants))
 			_context.SetValue("__cast", participants);
 
+		// World description
+		auto& world = GetWorld();
+		_context.SetValue("__world", eval_text(world.content, _context));
+
 		// Scenario
 		auto& scenario = GetScenario();
 		if (auto intro = scenario.GetFirstScene())

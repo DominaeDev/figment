@@ -1,5 +1,6 @@
 ﻿#include <pch.h>
 #include "gui/editor/WorldEditorInfoTab.h"
+#include "gui/DefaultTextStyleProvider.h"
 #include "gui/TextBox.h"
 #include "gui/AppResources.h"
 #include "data/World.h"
@@ -31,6 +32,15 @@ namespace fig::gui
 		_pName->SetText(_pWorld->name);
 		_pName->SetMaxWidth(300);
 
+		// About world
+		CreateLabel(this, pSizer, "World description");
+		auto pDescription = CreateTextBox(this, pSizer, ValueBinding(&_pWorld->content), 2);
+		pDescription->SetStyleProvider<DefaultTextStyleProvider>();
+		pDescription->SetMaxWidth(620);
+		pDescription->EnableAutoSize(true);
+		pDescription->SetMinRows(2);
+		pDescription->SetMaxRows(18);
+		
 		return true;
 	}
 }

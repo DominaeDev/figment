@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "ChatCommands.h"
+#include "chat/ChatCommands.h"
 #include "llm/LLMTypes.h"
 
 namespace fig::gui

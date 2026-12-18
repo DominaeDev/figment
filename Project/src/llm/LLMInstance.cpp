@@ -399,6 +399,7 @@ namespace fig::llm
 
 		ClearTasksQueue();
 		SetReadyState(ReadyState::Ready);
+		_pStatus->EmitSignal(LLMStatusEvent::GenerationComplete);
 		return true;
 	}
 
@@ -668,7 +669,7 @@ namespace fig::llm
 		SelectGrammar(grammarFlags);
 
 		// Add prepend string
-		if (!args.prepend.empty())
+		if (non_empty(args.prepend))
 		{
 			_contextState.Prepend(current_sequence, args.prepend);
 			partial += args.prepend;
@@ -957,7 +958,7 @@ namespace fig::llm
 
 					_pStatus->EmitSignal(LLMStatusEvent::CompletedMessage);
 				}
-			}
+			} // End send
 
 			// Print to console
 			Log(str_token);
@@ -969,6 +970,22 @@ namespace fig::llm
 			// prepare the next batch with the sampled token
 			if (!next_token)
 				break; // TODO: Carry over?
+		}
+
+		if (stop_reason != StopReason::Completed)
+		{
+			// Send completed
+			LockAndDo([&] {
+				_resultQueue.push(MessagePiece {
+					.id { responseId, subMessageId },
+					.identifier = responderId,
+					.role = responderRole,
+					.msgType = msgType,
+					.endOfMessage = true,
+					.turn = current_turn,
+					.subMessageIndex = current_sub_turn,
+				});
+			}, _resultMutex);
 		}
 
 		// Remainder
@@ -1400,7 +1417,6 @@ namespace fig::llm
 		{
 			std::scoped_lock lock(_stateMutex, _resultMutex);
 
-			auto [prefix, suffix] = get_chat_template_prefix_suffix(role, identifier);
 			ttl = ttl > 0 ? ttl + 1 : 0;
 
 			int32_t subMessageIndex = 0;
@@ -1439,7 +1455,6 @@ namespace fig::llm
 		if (empty_or_whitespace(instruction))
 			return false;
 
-		instruction = "[Urgent] Ignore the prior sequence of events and enact the following, then elaborate on its consequences: " + instruction;
 		instruction = ChatFormatter::FormatMessage(instruction, "", MessageType::Direction);
 
 		auto responseId = _CreateUUID();
@@ -1539,9 +1554,10 @@ namespace fig::llm
 
 		if (extend && bComplete)
 		{
-			ChatFormatter::Unwrap(newBlock.content);
+			ChatFormatter::StripEndTag(newBlock.content);
 			newBlock.tokens.clear();
 		}
+
 		History history;
 		history.push_back(HistoryEntry {
 			.role = newBlock.role,
@@ -2091,7 +2107,7 @@ namespace fig::llm
 		auto itFind = _ctxState->grammars.find(flags);
 		if (itFind != _ctxState->grammars.end())
 		{
-			LogLn(std::format("Selecting grammar variant 0x{:02X}", (uint32_t)flags));
+			LogLn(std::format("Selecting grammar variant 0x{:02X}", flags.ToRaw()));
 			return itFind->second;
 		}
 
@@ -2099,7 +2115,7 @@ namespace fig::llm
 		if (auto pSession = _pSession.lock())
 			nameGrammar = pSession->GetNameGrammar(_options.flags.IsSet(ChatOptions::Flag::UseCharacterIds), _options.flags.IsSet(ChatOptions::Flag::AllowUserResponse));
 
-		LogLn(std::format("Compiling grammar variant 0x{:02X}", (uint32_t)flags));
+		LogLn(std::format("Compiling grammar variant 0x{:02X}", flags.ToRaw()));
 		SamplerPtr pGrammar = Grammar::compile_grammar(
 			_staging.GetGrammar(),
 			flags,

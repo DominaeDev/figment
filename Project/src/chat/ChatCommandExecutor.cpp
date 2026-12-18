@@ -146,7 +146,10 @@ namespace fig::chat
 	static bool cmdInstruct(ParsedChatCommand cmd, CmdCtx ctx)
 	{
 		if (!cmd.text.empty())
-			return ctx.pLLM->Instruct(cmd.text, true, true);
+		{
+			fig::string instruction = std::format("[Urgent] Ignore the prior sequence of events and enact the following, then elaborate on its consequences: {}", cmd.text);
+			return ctx.pLLM->Instruct(instruction, true, true);
+		}
 		return false;
 	}
 
@@ -238,34 +241,20 @@ namespace fig::chat
 			auto& context = ctx.pStaging->GetContext();
 			if (!cmd.text.empty())
 			{
-				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} takes a moment to examine " + cmd.text + ".", context), { LLMTaskFlag::HiddenMessage }, 1);
-				ctx.pLLM->Instruct(eval_text("Describe " + cmd.text + " from {user}'s perspective and pay attention to visual details.", context), false);
+				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} stops to examine " + cmd.text + ".", context), { LLMTaskFlag::HiddenMessage }, 1);
+				ctx.pLLM->Instruct(eval_text("In 25 words or less, describe " + cmd.text + " to {user} what {user:they} see{user:s}, in second person, while paying attention to visual details.", context), false);
 			}
 			else
 			{
 
-				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} takes a moment to observe their surroundings.", context), { LLMTaskFlag::HiddenMessage }, 1);
-				ctx.pLLM->Instruct(eval_text("Describe what {user} can clearly see, including points of interest, interactable objects, and anyone who is present.", context), false);
+				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} stops to observe {user:their} surroundings.", context), { LLMTaskFlag::HiddenMessage }, 1);
+				ctx.pLLM->Instruct(eval_text("In 25 words or less, describeto {user} what {user:they} see{user:s}; points of interest, interactable objects, and everyone present.", context), false);
 			}
 			return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
 		}
 		return false;
 	}
 
-	static bool cmdExamine(ParsedChatCommand cmd, CmdCtx ctx)
-	{
-		if (ctx.pStaging)
-		{
-			auto& context = ctx.pStaging->GetContext();
-			if (!cmd.text.empty())
-			{
-				ctx.pLLM->PushMessage(Role::Narrator, MessageType::Narration, eval_text("{user} examines the " + cmd.text + ".", context), { LLMTaskFlag::HiddenMessage }, 1);
-				ctx.pLLM->Instruct(eval_text("Respond to {user} and describe what they're able to see, if anything, of " + cmd.text + " in careful detail.", context), false);
-				return ctx.pLLM->Instigate(Role::Narrator, MessageType::Narration, 1);
-			}
-		}
-		return false;
-	}
 
 	static bool cmdGenerateEmbedding(ParsedChatCommand cmd, CmdCtx ctx)
 	{
@@ -332,7 +321,6 @@ namespace fig::chat
 		{ ChatCommand::RedoResponse,		 	{ cmdRedoResponse,			{ Requirement::LLM, Requirement::GUI }	} },
 		{ ChatCommand::Reseed,				 	{ cmdReseed,				{ Requirement::LLM }					} },
 		{ ChatCommand::Look,				 	{ cmdLook,					{ Requirement::LLM }					} },
-		{ ChatCommand::Examine,				 	{ cmdExamine,				{ Requirement::LLM }					} },
 		{ ChatCommand::GenerateEmbedding,	 	{ cmdGenerateEmbedding,		{ Requirement::LLM }					} },
 		{ ChatCommand::NewStateVariable,	 	{ cmdNewStateVariable,		{ Requirement::LLM }					} },
 		{ ChatCommand::SetStateVariable,	 	{ cmdSetStateVariable,		{ Requirement::LLM }					} },

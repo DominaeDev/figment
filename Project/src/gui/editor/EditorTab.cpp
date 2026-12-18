@@ -54,6 +54,9 @@ namespace fig::gui
 	{
 		auto pTextBox = pParent->CreateControl<TextBox>(FontFace::Default, rows == 1 ? Constants::GUI::TextBoxFontSize : 14.5, rows > 1 ? TextInput::Mode::Multiline : TextInput::Mode::Single );
 
+		pTextBox->SetTextWrapWidth(620);
+		pTextBox->SetMaxWidth(620);
+		pTextBox->SetWidth(620);
 		pTextBox->SetText(binding.AsString());
 		pTextBox->SetFixedRows(rows);
 		pTextBox->SetTextChangedDelegate([this, binding](fig::string_view text) mutable { binding.Set(fig::string { text }); SetDirty(); });
@@ -66,6 +69,9 @@ namespace fig::gui
 	{
 		auto pTextBox = pParent->CreateControl<TextBox>(FontFace::Default, rows == 1 ? Constants::GUI::TextBoxFontSize : 14.5, rows > 1 ? TextInput::Mode::Multiline : TextInput::Mode::Single );
 
+		pTextBox->SetTextWrapWidth(620);
+		pTextBox->SetMaxWidth(620);
+		pTextBox->SetWidth(620);
 		pTextBox->SetText(binding.AsString());
 		pTextBox->SetFixedRows(rows);
 		pTextBox->SetTextChangedDelegate([this, binding](fig::string_view text) mutable { binding.Set(text); SetDirty(); });

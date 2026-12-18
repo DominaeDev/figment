@@ -220,9 +220,6 @@ namespace fig::tts
 
 	std::optional<TTSTask> TTSBackend::EnqueueTask(TTSTaskType task, TTSTaskArguments args)
 	{
-		if (not Global::GetUserSettings().GetBool(UserSetting::TTS::Enabled))
-			return std::nullopt; // TTS disabled
-
 		if (_status == TTSStatus::Uninitialized)
 		{
 			if (not Initialize())

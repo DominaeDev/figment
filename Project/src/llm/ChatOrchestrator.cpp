@@ -20,7 +20,8 @@ namespace fig::llm
 	static void PreloadTTS(const fig::uuid& characterId)
 	{
 		Global::GetTTSBackend().UnloadDesignModels(); // jic
-		if (Global::GetUserSettings().GetBool(UserSetting::TTS::Warmup))
+		if (Global::GetUserSettings().GetBool(UserSetting::TTS::Enabled) 
+			and Global::GetUserSettings().GetBool(UserSetting::TTS::Warmup))
 		{
 			auto _discarded = Global::GetTTSBackend().Speak(characterId, ".");
 		}

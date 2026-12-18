@@ -21,6 +21,7 @@ namespace fig::data
 		const fig::string_list& GetTags() const noexcept { return _tags; }
 
 		fig::string name;
+		fig::string content;
 		fig::string about;
 		fig::string creator;
 		fig::string version;
@@ -35,7 +36,8 @@ namespace fig::data
 
 			return Fields(
 				Element { "Name",			&World::name },
-				Element { "Description",	&World::about },
+				Element { "Description",	&World::content },
+				Element { "About",			&World::about },
 				Element { "Creator",		&World::creator },
 				Element { "Version",		&World::version },
 				Element { "Tags",			&World::_tags },
