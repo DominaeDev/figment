@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "data/CharacterGender.h"
 #include "io/XmlData.h"
@@ -9,16 +9,12 @@ namespace fig::data
 	struct VoiceSettings : public XmlData<"VoiceSettings", 0>
 	{
 		fig::string name;
-		fig::string description; //??
-		fig::uuid modelId; //! @maybe
 		fig::tts::VoicePrint voicePrint;
 
 		static auto XmlFields() noexcept
 		{
 			return Fields(
 				Element { "Name",			&VoiceSettings::name },
-				Element { "Description",	&VoiceSettings::description },
-				Element { "Model",			&VoiceSettings::modelId },
 				Element { "Voice",			&VoiceSettings::voicePrint}
 			);
 

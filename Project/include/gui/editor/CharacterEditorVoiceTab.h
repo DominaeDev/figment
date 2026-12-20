@@ -27,37 +27,52 @@ namespace fig::gui
 		fig::observer_ptr<class ToggleWithLabel> CreateToggle(SizerPtr pSizer, fig::handle toggleGroup, fig::handle toggleKey, fig::string_view label, bool bRadio = false);
 		fig::string GetPrompt() const noexcept;
 		
-		void Generate() noexcept;
-		void PlayStop() noexcept;
-		void LoadAudioFile();
-		void Preview();
+		void PlayStopGenerated() noexcept;
+		void PlayStopReference() noexcept;
+		void LoadReference();
+		void GenerateVoice() noexcept;
+		void GeneratePreview();
+		void RefreshButtons();
+
+		void ApplyGenerated();
+		void ApplyReference();
 
 		void SetStatusMessage(fig::string_view message);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
+		void OnActivateTab() override;
 
 	private:
 		fig::uuid _characterId {};
 		fig::string _characterName {};
 
-		fig::observer_ptr<class ButtonWithLabel> _pGenerateButton;
-		fig::observer_ptr<class ButtonWithIcon> _pPlayButton;
-
-		fig::observer_ptr<class ButtonWithLabel> _pLoadFileButton;
+		// From reference
+		fig::observer_ptr<class ButtonWithLabel> _pLoadReferenceButton;
+		fig::observer_ptr<class ButtonWithLabelAndIcon> _pPlayReferenceButton;
+		fig::observer_ptr<class ButtonWithLabel> _pGeneratePreviewButton;
+		fig::observer_ptr<class ButtonWithLabel> _pApplyReferenceButton;
 		fig::observer_ptr<class TextInput> _pTranscript;
-		fig::observer_ptr<class ButtonWithLabel> _pPreviewButton;
+		fig::observer_ptr<class StaticText> _pPreviewStatusText;
+		fig::tts::VoicePrint _voiceFromReference;
+		int32_t _referenceClipId {};
 
+		// From prompt
 		fig::observer_ptr<class TextInput> _pCustomPrompt;
-		fig::observer_ptr<class StaticText> _pStatusText;
+		fig::observer_ptr<class ButtonWithLabel> _pGenerateFromPromptButton;
+		fig::observer_ptr<class ButtonWithLabelAndIcon> _pPlayFromPromptButton;
+		fig::observer_ptr<class ButtonWithLabel> _pApplyGeneratedButton;
+		fig::observer_ptr<class StaticText> _pGenerateStatusText;
+		fig::tts::VoicePrint _voiceFromPrompt;
+		int32_t _generatedClipId {};
+
+		fig::tts::VoicePrint _voiceToSave;
 
 		using ToggleGroup = std::map<fig::handle, fig::observer_ptr<class ToggleWithLabel>>;
+		std::unordered_set<fig::handle> _selectedKeys;
 		std::map<fig::handle, ToggleGroup> _toggleGroups;
 
-		std::unordered_set<fig::handle> _selectedKeys;
-
 		fig::tts::AudioResultQueue _audioResultQueue {};
-		fig::tts::VoicePrint _voicePrint;
-		fig::tts::AudioData _loadedAudioData;
 
+		bool _bIsGenerating = false;
 		bool _bIsPlaying = false;
 		bool _bChanged = false;
 

@@ -120,19 +120,26 @@ namespace fig::gui
 		fig::coord maxX = std::numeric_limits<fig::coord>::min();
 		fig::coord minY = std::numeric_limits<fig::coord>::max();
 		fig::coord maxY = std::numeric_limits<fig::coord>::min();
-		
+		fig::coord fixed = 0;
+
 		for (auto& item : layoutItems)
 		{
-			if (auto ppControl = std::get_if<LayoutElement*>(&item.target))
+			if (item.info.prop == 0 and item.info.IsSet(SizerFlag::FixedSize))
+			{
+				fixed = item.info.border;
+			}
+			else if (auto ppControl = std::get_if<LayoutElement*>(&item.target))
 			{
 				auto& rect = (*ppControl)->GetRect();
 				minX = std::min(minX, rect.x);
 				maxX = std::max(maxX, rect.x + rect.w + item.GetLeftBorder() + item.GetRightBorder());
 				minY = std::min(minY, rect.y);
 				maxY = std::max(maxY, rect.y + rect.h + item.GetTopBorder() + item.GetBottomBorder());
+				fixed = false;
 			}
 		}
-		return fig::point { maxX - minX, maxY - minY };
+
+		return fig::point { (maxX + fixed) - minX, (maxY + fixed) - minY };
 	}
 
 }

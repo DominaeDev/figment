@@ -58,7 +58,7 @@ namespace fig::gui
 		fig::coord newWidth {};
 		fig::coord newHeight {};
 		DrawText(newWidth, newHeight);
-		SetSize(newWidth, newHeight);
+		SetSize(newWidth, std::max(newHeight, _lineSkip));
 		_bInvalidated = false;
 	}
 
@@ -66,7 +66,7 @@ namespace fig::gui
 	{
 		TextBase::SetText(text);
 		DrawText(newWidth, newHeight);
-		SetSize(newWidth, newHeight);
+		SetSize(newWidth, std::max(newHeight, _lineSkip));
 		_bInvalidated = false;
 	}
 
@@ -159,7 +159,7 @@ namespace fig::gui
 		newWidth += GetMarginHorizontal();
 		newHeight += GetMarginVertical();
 		if (_bAutoSize)
-			SetSize(newWidth, newHeight);
+			SetSize(newWidth, std::max(newHeight, _lineSkip));
 	}
 
 	void StaticText::DrawText(size_t line_index, fig::renderer_ptr pRenderer, const fig::color_ref& fgColor, const fig::color_ref& bgColor, fig::coord& newWidth, fig::coord& newHeight)

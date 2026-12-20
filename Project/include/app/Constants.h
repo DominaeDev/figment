@@ -278,8 +278,5 @@ namespace fig::Constants
 	{
 		constexpr int32_t ServerPort = 8080;
 		constexpr float DefaultDialogueDelay = 0.250f;
-
-		constexpr fig::const_string ExamplePhrase = "Hello there! I'm {}, and this is my voice. Do you like it? Or would you prefer something else?";
-
 	}
 }

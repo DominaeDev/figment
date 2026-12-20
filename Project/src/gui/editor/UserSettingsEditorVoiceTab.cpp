@@ -116,7 +116,7 @@ namespace fig::gui
 		return true;
 	}
 
-	void UserSettingsEditorVoiceTab::OnTabSelected()
+	void UserSettingsEditorVoiceTab::OnActivateTab()
 	{
 		Refresh();
 	}

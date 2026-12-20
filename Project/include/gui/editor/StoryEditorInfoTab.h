@@ -14,7 +14,7 @@ namespace fig::gui
 	
 	protected:
 		bool OnInit(StoryEditorArgs args) override;
-		void OnTabSelected() override;
+		void OnActivateTab() override;
 
 	private:
 		fig::observer_ptr<fig::data::Scenario> _pScenario {};

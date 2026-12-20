@@ -16,7 +16,7 @@ namespace fig::gui
 	protected:
 		void OnUpdate(float fElapsed) override;
 		void OnClose() noexcept override;
-		void OnTabSelected() override;
+		void OnActivateTab() override;
 
 		void GenerateRecoveryCode();
 		void ChangePassword();

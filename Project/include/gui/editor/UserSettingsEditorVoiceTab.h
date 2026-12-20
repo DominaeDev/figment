@@ -15,7 +15,7 @@ namespace fig::gui
 
 	protected:
 		void Refresh();
-		void OnTabSelected() override;
+		void OnActivateTab() override;
 
 	private:
 		fig::observer_ptr<DropList> _pTTSBackend;

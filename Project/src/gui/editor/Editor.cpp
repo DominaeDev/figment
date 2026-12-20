@@ -15,7 +15,7 @@ namespace fig::gui
 			EnableTab(_tabs[i], i == index);
 
 		if (index < _tabs.size())
-			_tabs[index]->OnTabSelected();
+			_tabs[index]->OnActivateTab();
 
 		InvalidateLayout();
 	}

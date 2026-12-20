@@ -123,8 +123,8 @@
 		narr ::= "&lt;narration&gt;[" para "]&lt;/narration&gt;"
 		any ::= (dlg | act {enable-narrator? \\| narr} {enable-think? \\| think} | ws)
 
-		text ::= [^&lt;&gt;|@"*[\\]\{\}\\\\\\t\\n]*
-		para ::= [^&lt;&gt;|@"*[\\]\{\}\\\\\\t]*
+		text ::= [^&lt;&gt;|@"*[\\]\{\}\\\\\\t\\n]+
+		para ::= [^&lt;&gt;|@"*[\\]\{\}\\\\\\t]+
 		ws ::= [ \\n]*
 		name ::= ({names})
 		more ::= any\{0,2\}{enable-state? stat} end?

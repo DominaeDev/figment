@@ -34,7 +34,7 @@ namespace fig::gui
 		friend class Editor;
 		virtual SaveResult OnSave() noexcept { return {}; };
 		virtual void OnClose() noexcept {};
-		virtual void OnTabSelected() {};
+		virtual void OnActivateTab() {};
 
 		fig::observer_ptr<StaticText> CreateHeader(ControlPtr pParent, SizerPtr pSizer, fig::string_view text);
 		fig::observer_ptr<StaticText> CreateHint(ControlPtr pParent, SizerPtr pSizer, fig::string_view text);

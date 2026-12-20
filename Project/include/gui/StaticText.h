@@ -38,7 +38,7 @@ namespace fig::gui
 	class StaticText : public Control, public TextBase
 	{
 	public:
-		StaticText(ControlPtr pParent, fig::string_view text, FontFace fontFace = FontFace::Default, double ptSize = Constants::GUI::DefaultFontSize, bool bAutoSize = true);
+		StaticText(ControlPtr pParent, fig::string_view text = {}, FontFace fontFace = FontFace::Default, double ptSize = Constants::GUI::DefaultFontSize, bool bAutoSize = true);
 		virtual ~StaticText();
 
 		void SetText(fig::string_view text) override;

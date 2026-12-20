@@ -12,6 +12,7 @@ namespace fig::audio
 		bool PlaySound(fig::bytes&& data);
 		int32_t EnqueueSound(fig::byte_span data, float fVolume = -1.0f, float fDelay = Constants::TTS::DefaultDialogueDelay);
 		bool IsPlaying() const noexcept;
+		bool IsPlaying(int32_t& clipId) const noexcept;
 		bool StopSound(int32_t clipId);
 
 		void StopAllSounds();

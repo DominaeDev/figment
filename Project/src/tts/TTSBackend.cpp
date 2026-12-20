@@ -366,7 +366,7 @@ namespace fig::tts
 
 		fig::uuid modelId = Global::GetUserSettings().GetUUID(fig::io::UserSetting::TTS::SpeechModel);
 
-		if (auto task = EnqueueTask(fig::tts::TTSTaskType::Preview,
+		if (auto task = EnqueueTask(TTSTaskType::Preview,
 			TTSTaskArguments {
 				.modelId = modelId,
 				.text = fig::string { text },
@@ -591,5 +591,32 @@ namespace fig::tts
 		return _ttsBackends.backends
 			| std::views::filter([&](auto&& b) { return installedTTSBackends.contains(b.packageId); })
 			| std::ranges::to<std::vector>();
+	}
+
+	bool TTSBackend::IsAvailable(TTSTaskType task) const noexcept
+	{
+		if (Global::IsSignedIn())
+		{
+			auto ttsBackends = Global::GetTTSBackend().GetBackendSettings();
+			auto currentBackendId = Global::GetUserSettings().GetUUID(UserSetting::TTS::Backend);
+			if (auto it = std::ranges::find(ttsBackends, currentBackendId, [](auto&& b) { return b.id; }); it == std::ranges::cend(ttsBackends))
+				return false; // No backend
+
+			auto installedTTSModels = GetVoiceModels()
+				| std::views::transform([](auto&& p) { return p.id; })
+				| std::ranges::to<std::unordered_set>();
+
+			if (task == TTSTaskType::Speech)
+			{
+				auto speechModel = Global::GetUserSettings().GetUUID(UserSetting::TTS::SpeechModel);
+				return non_empty(speechModel) and installedTTSModels.contains(speechModel);
+			}
+			else if (task == TTSTaskType::Design)
+			{
+				auto designModel = Global::GetUserSettings().GetUUID(UserSetting::TTS::DesignModel);
+				return non_empty(designModel) and installedTTSModels.contains(designModel);
+			}
+		}
+		return false;
 	}
 }

@@ -52,7 +52,7 @@ namespace fig::gui
 		return true;
 	}
 
-	void StoryEditorInfoTab::OnTabSelected()
+	void StoryEditorInfoTab::OnActivateTab()
 	{
 		if (_arguments.pCharacter)
 		{

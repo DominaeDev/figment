@@ -34,6 +34,7 @@ namespace fig::tts
 		bool Restart();
 		void CancelAll();
 	
+		bool IsAvailable(TTSTaskType task) const noexcept;
 		TTSStatus GetStatus() const noexcept { return _status; };
 
 		void UnloadAllModels();

@@ -86,7 +86,7 @@ namespace fig::gui
 		});
 	}
 
-	void StoryEditorRolesTab::OnTabSelected()
+	void StoryEditorRolesTab::OnActivateTab()
 	{
 		RefreshRoles();
 	}

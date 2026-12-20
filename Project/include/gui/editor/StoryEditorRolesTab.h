@@ -17,7 +17,7 @@ namespace fig::gui
 
 	protected:
 		bool OnInit(StoryEditorArgs args) override;
-		void OnTabSelected() override;
+		void OnActivateTab() override;
 
 		void CreateRole(SizerPtr pBoxSizer, SizerPtr pEditSizer, fig::chat::Role role);
 		void RefreshRoles();

@@ -175,7 +175,7 @@ namespace fig::gui
 		}
 	}
 
-	void UserSettingsEditorProfileTab::OnTabSelected()
+	void UserSettingsEditorProfileTab::OnActivateTab()
 	{
 		ClearPassword();
 

@@ -167,6 +167,17 @@ namespace fig::audio
 		return SDL_GetAudioStreamAvailable(_stream.get()) > 0;
 	}
 
+	bool AudioManager::IsPlaying(int32_t& clipId) const noexcept
+	{
+		if (IsPlaying())
+		{
+			clipId = _currentClipId;
+			return true;
+		}
+		clipId = {};
+		return false;
+	}
+
 	bool AudioManager::StopSound(int32_t clipId)
 	{
 		if (_currentClipId == clipId)

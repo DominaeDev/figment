@@ -1810,9 +1810,6 @@
     <ClInclude Include="include\tts\TTSTypes.h">
       <Filter>Source Files\Backend\TTS</Filter>
     </ClInclude>
-    <ClInclude Include="include\tts\VoicePrint.h">
-      <Filter>Source Files\Backend\TTS</Filter>
-    </ClInclude>
     <ClInclude Include="include\tts\TTSModelSettings.h">
       <Filter>Source Files\Backend\TTS</Filter>
     </ClInclude>
@@ -2289,6 +2286,9 @@
     </ClInclude>
     <ClInclude Include="include\gui\ChatFilterFlags.h">
       <Filter>Source Files\Frontend\GUI\Screens\ChatListing</Filter>
+    </ClInclude>
+    <ClInclude Include="include\tts\VoicePrint.h">
+      <Filter>Source Files\Frontend\IO\Data</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
