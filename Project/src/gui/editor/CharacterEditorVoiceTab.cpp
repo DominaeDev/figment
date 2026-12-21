@@ -74,7 +74,7 @@ namespace fig::gui
 
 	static constexpr fig::point kToggleSize { 106, 29 };
 
-	static constexpr fig::const_string ExamplePhrase = "Hello there! I'm {}, and this is my voice. Do you like it? If you do, click \\\"Apply.\\\"";
+	static constexpr fig::const_string ExamplePhrase = "Hello there! I'm {}, and this is my voice. Do you like it? If you do, click \"Apply.\"";
 
 	CharacterEditorVoiceTab::CharacterEditorVoiceTab(ControlPtr pParent) : EditorTab(pParent)
 	{
@@ -104,14 +104,14 @@ namespace fig::gui
 		
 		// From reference
 
-		CreateHeader(this, pSizer, "Voice from audio reference");
+		CreateHeader(this, pSizer, "Voice from reference");
 
 		_pLoadReferenceButton = CreateControl<ButtonWithLabel>("Load reference");
 		_pLoadReferenceButton->SetDelegate([this] { LoadReference(); });
 
 		_pPlayReferenceButton = CreateControl<ButtonWithLabelAndIcon>("Listen", Icon::PLAY);
 		_pPlayReferenceButton->SetDelegate([this] { PlayStopReference(); });
-		_pPlayReferenceButton->SetSize(160, 35);
+		_pPlayReferenceButton->SetSize(120, 35);
 
 		auto pButtonSizer3 = new HorizontalSizer();
 		pButtonSizer3->Add(_pLoadReferenceButton, 0);
@@ -217,7 +217,7 @@ namespace fig::gui
 		_pGenerateFromPromptButton->SetDelegate([this] { GenerateVoice(); });
 		
 		_pPlayFromPromptButton = CreateControl<ButtonWithLabelAndIcon>("Listen", Icon::PLAY);
-		_pPlayFromPromptButton->SetSize(160, 35);
+		_pPlayFromPromptButton->SetSize(120, 35);
 		_pPlayFromPromptButton->SetDelegate([this] { PlayStopGenerated(); });
 
 		_pGenerateStatusText = CreateControl<StaticText>();
@@ -239,6 +239,17 @@ namespace fig::gui
 
 		pMale->SetOn(args.pCharacter->gender.IsConventional(ConventionalGender::Male));
 		pFemale->SetOn(not args.pCharacter->gender.IsConventional(ConventionalGender::Male));
+
+
+		CreateHorizontalLine(this, pSizer);
+
+		// Delete
+
+		CreateHeader(this, pSizer, "Clear voice");
+		_pDeleteVoiceButton = CreateControl<ButtonWithLabel>("Clear");
+		_pDeleteVoiceButton->SetDelegate([this] { DeleteVoice(); });
+		_pDeleteVoiceButton->SetSize(160, 35);
+		pSizer->Add(_pDeleteVoiceButton, 0);
 
 		if (auto try_voice = Global::GetUserContent().GetVoiceForCharacter(_characterId))
 		{
@@ -535,7 +546,17 @@ namespace fig::gui
 
 	EditorTabBase::SaveResult CharacterEditorVoiceTab::OnSave() noexcept
 	{
-		if (non_empty(_voiceToSave.audioData))
+		if (_bDelete)
+		{
+			_bDelete = false;
+
+			// Delete existing voice
+			if (auto try_voice = Global::GetUserContent().GetAssets().FindAssetOfType(make_asset_type(AssetType::Audio, AudioAssetType::VoiceSettings), _characterId))
+			{
+				Global::GetUserContent().DeleteAsset((*try_voice).id);
+			}
+		}
+		else if (non_empty(_voiceToSave.audioData))
 		{
 			VoiceSettings voiceSettings;
 			voiceSettings.name = std::format("{}'s voice", _characterName);
@@ -617,12 +638,18 @@ namespace fig::gui
 		_pPlayFromPromptButton->SetEnabled(non_empty(_voiceFromPrompt.audioData));
 		_pApplyGeneratedButton->SetEnabled(non_empty(_voiceFromPrompt.audioData) 
 			and _bChanged);
+
+		_pDeleteVoiceButton->SetEnabled(not _bDelete
+			and (non_empty(_voiceFromPrompt.audioData) 
+				or non_empty(_voiceFromReference.audioData) 
+				or non_empty(_voiceToSave.audioData)));
 	}
 
 	void CharacterEditorVoiceTab::ApplyGenerated()
 	{
 		_voiceToSave = _voiceFromPrompt;
 		_bChanged = false;
+		_bDelete = false;
 		RefreshButtons();
 		SetDirty();
 	}
@@ -632,9 +659,19 @@ namespace fig::gui
 		_voiceToSave = _voiceFromReference;
 		_voiceToSave.referenceText = _pTranscript->GetText();
 		_bChanged = false;
+		_bDelete = false;
 		RefreshButtons();
 		SetDirty();
 	}
 
-
+	void CharacterEditorVoiceTab::DeleteVoice()
+	{
+		_bDelete = true;
+		_voiceFromPrompt = {};
+		_voiceFromReference = {};
+		_voiceToSave = {};
+		_bChanged = false;
+		RefreshButtons();
+		SetDirty();
+	}
 }

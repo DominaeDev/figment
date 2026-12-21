@@ -36,6 +36,7 @@ namespace fig
 
 	fig::string escape(const fig::string& s) noexcept;
 	void escape_inplace(fig::string& s) noexcept;
+	fig::string escape_json(fig::string_view s) noexcept;
 	void escape_json_inplace(fig::string& s) noexcept;
 	fig::string unescape(const fig::string& s) noexcept;
 	void unescape_inplace(fig::string& s) noexcept;

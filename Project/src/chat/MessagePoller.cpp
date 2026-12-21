@@ -101,8 +101,7 @@ namespace fig::chat
 						});
 
 					}
-					else if (piece.endOfMessage 
-						or not empty_or_whitespace(piece.content)) // Ignore (new) empty messages
+					else if (not empty_or_whitespace(piece.content))
 					{
 						// New message
 						auto& entry = _messages[piece.id.subMessageId] = fig::chat::Message {

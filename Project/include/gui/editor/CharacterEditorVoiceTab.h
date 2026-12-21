@@ -36,6 +36,7 @@ namespace fig::gui
 
 		void ApplyGenerated();
 		void ApplyReference();
+		void DeleteVoice();
 
 		void SetStatusMessage(fig::string_view message);
 		void OnAudioResult(fig::tts::TTSResult&& payload);
@@ -64,6 +65,7 @@ namespace fig::gui
 		fig::tts::VoicePrint _voiceFromPrompt;
 		int32_t _generatedClipId {};
 
+		fig::observer_ptr<class ButtonWithLabel> _pDeleteVoiceButton;
 		fig::tts::VoicePrint _voiceToSave;
 
 		using ToggleGroup = std::map<fig::handle, fig::observer_ptr<class ToggleWithLabel>>;
@@ -75,6 +77,7 @@ namespace fig::gui
 		bool _bIsGenerating = false;
 		bool _bIsPlaying = false;
 		bool _bChanged = false;
+		bool _bDelete = false;
 
 	};
 }

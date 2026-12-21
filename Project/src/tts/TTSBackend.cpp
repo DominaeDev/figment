@@ -4,6 +4,7 @@
 #include "io/FileUtility.h"
 #include "io/ContentManager.h"
 #include "chat/ChatFormatter.h"
+#include "util/StringUtils.h"
 
 #if defined(_WIN32)
 #include "tts/AudioServerProcess_Win32.h"
@@ -442,14 +443,13 @@ namespace fig::tts
 			fig::string request;
 			if (non_empty(voiceDataBase64))
 			{
-				string ref_text = args.voiceReference.referenceText;
 				request = std::format(R"({{
 					"model": "{0}",
 					"input": "{1}",
 					"voice_ref": {{ "type": "base64", "data": "{2}" }},
 					"reference_text": "{3}",
 					"seed": {4}
-				}})", (fig::string)args.modelId, args.text, voiceDataBase64, ref_text, seed);
+				}})", (fig::string)args.modelId, escape_json(args.text), voiceDataBase64, escape_json(args.voiceReference.referenceText), seed);
 			}
 			else
 			{
@@ -457,7 +457,7 @@ namespace fig::tts
 					"model": "{0}",
 					"input": "{1}",
 					"seed": {2}
-				}})", (fig::string)args.modelId, args.text, seed);
+				}})", (fig::string)args.modelId, escape_json(args.text), seed);
 			}
 
 			if (auto response = _pHttp->Post("/v1/audio/speech", request))
@@ -481,7 +481,7 @@ namespace fig::tts
 				"input": "{1}",
 				"instructions": "{2}",
 				"seed": {3}
-			}})", (fig::string)args.modelId, args.text, strInstructions, seed);
+			}})", (fig::string)args.modelId, escape_json(args.text), escape_json(strInstructions), seed);
 
 			if (auto response = _pHttp->Post("/v1/audio/speech", request))
 			{
@@ -499,14 +499,13 @@ namespace fig::tts
 			fig::string request;
 			if (non_empty(voiceDataBase64))
 			{
-				string ref_text = args.voiceReference.referenceText;
 				request = std::format(R"({{
 					"model": "{0}",
 					"input": "{1}",
 					"voice_ref": {{ "type": "base64", "data": "{2}" }},
 					"reference_text": "{3}",
 					"seed": {4}
-				}})", (fig::string)args.modelId, args.text, voiceDataBase64, ref_text, seed);
+				}})", (fig::string)args.modelId, escape_json(args.text), voiceDataBase64, escape_json(args.voiceReference.referenceText), seed);
 			}
 			else
 			{

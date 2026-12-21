@@ -12,12 +12,14 @@ namespace fig::data
 
 	void ChatLog::AddMessage(ChatLogMessage&& message) noexcept
 	{
-		_messages.emplace_back(std::move(message));
+		if (not empty_or_whitespace(message.content))
+			_messages.emplace_back(std::move(message));
 	}
 
 	void ChatLog::AddMessage(const ChatLogMessage& message) noexcept
 	{
-		_messages.push_back(message);
+		if (not empty_or_whitespace(message.content))
+			_messages.push_back(message);
 	}
 
 	size_t ChatLog::RemoveMessage(const MessageId& msgId) noexcept

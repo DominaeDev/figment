@@ -1351,6 +1351,13 @@ namespace fig
 		}
 	}
 
+	fig::string escape_json(fig::string_view s) noexcept
+	{
+		fig::string text { s };
+		escape_json_inplace(text);
+		return text;
+	}
+
 	void escape_json_inplace(fig::string& s) noexcept
 	{
 		static const std::array<std::pair<char, char>, 8> escape_sequences {

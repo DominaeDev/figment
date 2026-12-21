@@ -190,5 +190,22 @@ namespace fig::gui
 		_pWarmUpToggle->SetEnabled(bEnabled);
 		_pSplitToggle->SetValue(userSettings.GetBool(UserSetting::TTS::Split), true);
 		_pSplitToggle->SetEnabled(bEnabled);
+
+		_lastBackendId = currentBackendId;
+		_lastSpeechModelId = currentVoiceModelId;
+		_lastDesignModelId = currentDesignModelId;
 	}
+
+	void UserSettingsEditorVoiceTab::OnClose() noexcept
+	{
+		// Restart TTS server if settings have changed
+		auto& userSettings = Global::GetUserSettings();
+		if (_lastBackendId != userSettings.GetUUID(UserSetting::TTS::Backend)
+			or _lastSpeechModelId != userSettings.GetUUID(UserSetting::TTS::SpeechModel)
+			or _lastDesignModelId != userSettings.GetUUID(UserSetting::TTS::DesignModel))
+		{
+			Global::GetTTSBackend().Shutdown();
+		}
+	}
+
 }

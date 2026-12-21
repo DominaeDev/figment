@@ -47,11 +47,11 @@ namespace fig::gui
 
 			ClearMessages();
 
-			// Add messages...
+			// Add messages
 			if (auto pLogger = pSession->GetLogger())
 			{
-				auto& messages = pLogger->GetLog().GetMessages();
-				for (auto& message : messages)
+				for (auto& message : pLogger->GetLog().GetMessages()
+					| std::views::filter([](auto&& m) { return not empty_or_whitespace(m.content); }))
 				{
 					bool bShowAvatar = message.subTurn <= 0 and (is_bot(message.role) or is_user(message.role));
 					auto pMessage = CreateMessage(message.speakerId, message.role, message.msgType, message.content, bShowAvatar, true);

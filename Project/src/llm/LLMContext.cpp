@@ -724,7 +724,10 @@ namespace fig::llm
 			auto& staging = pSession->GetStaging();
 
 			std::vector<ContextBlock> blocks;
-			for (auto chunk : history | std::views::chunk_by([](auto&& a, auto&& b) { return a.id.responseId == b.id.responseId; }) | std::views::reverse)
+			for (auto chunk : history
+				| std::views::filter([](auto&& m) { return not empty_or_whitespace(m.content); })
+				| std::views::chunk_by([](auto&& a, auto&& b) { return a.id.responseId == b.id.responseId; }) 
+				| std::views::reverse)
 			{	
 				if (remaining_tokens <= 0)
 					break;

@@ -16,6 +16,7 @@ namespace fig::gui
 	protected:
 		void Refresh();
 		void OnActivateTab() override;
+		void OnClose() noexcept override;
 
 	private:
 		fig::observer_ptr<DropList> _pTTSBackend;
@@ -26,5 +27,8 @@ namespace fig::gui
 		fig::observer_ptr<CheckBox> _pWarmUpToggle;
 		fig::observer_ptr<CheckBox> _pSplitToggle;
 
+		fig::uuid _lastBackendId;
+		fig::uuid _lastSpeechModelId;
+		fig::uuid _lastDesignModelId;
 	};
 }
