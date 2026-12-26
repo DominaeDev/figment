@@ -67,13 +67,14 @@ namespace fig::gui
 			{
 				auto& chatLog = *try_log;
 
-				if (not chatLog.GetMessages().empty())
+				auto messages = chatLog.GetMessages() | std::views::reverse;
+
+				if (auto itFind = std::ranges::find_if(messages, [](auto&& m) { return m.role == Role::Bot1 or m.role == Role::Narrator; }); itFind != std::ranges::end(messages))
 				{
-					auto& lastMessage = chatLog.GetMessages().back();
+					auto& lastMessage = *itFind;
 					fig::uuid speakerId = lastMessage.speakerId;
 					if (speakerId.empty())
 						speakerId = chatInstance.characterIds.front();
-//					_primaryCharacterId = speakerId;
 
 					auto name = Global::GetUserContent().GetCharacterName(speakerId).value_or("Unknown");
 					auto content = truncate(lastMessage.content, 256uz);

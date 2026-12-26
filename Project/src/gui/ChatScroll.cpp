@@ -366,9 +366,6 @@ namespace fig::gui
 
 				if (piece.endOfMessage)
 				{
-					// Save
-					pSession->Save();
-
 					// Enqueue TTS
 					if (piece.msgType == MessageType::Dialogue and piece.allowTTS and is_bot(piece.role)
 						and Global::GetUserSettings().GetBool(fig::io::UserSetting::TTS::Enabled))
@@ -403,6 +400,14 @@ namespace fig::gui
 		else if (event.type == MessagePollerEvent::Type::RemovedMessage)
 		{
 			RemoveMessages(fig::make_span(event.msgId));
+		}
+		else if (event.type == MessagePollerEvent::Type::PostUpdate)
+		{
+			// Save
+			if (auto pSession = _pSession.lock())
+			{
+				pSession->Save();
+			}
 		}
 	}
 

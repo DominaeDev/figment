@@ -26,8 +26,8 @@ namespace fig::chat
 		_staging = staging;
 		_staging.RefreshContext();
 
-		_messagePoller = std::make_unique<MessagePoller>();
-		_logger = std::make_unique<ChatLogger>(chatLogId, chatInstanceId, *this);
+		_pMessagePoller = std::make_unique<MessagePoller>();
+		_pLogger = std::make_unique<ChatLogger>(chatLogId, chatInstanceId, *this);
 		_bInitialized = true;
 	}
 
@@ -36,15 +36,19 @@ namespace fig::chat
 		Save();
 
 		_staging = {};
-		_logger.reset();
-		_messagePoller.reset();
+		_pLogger.reset();
+		_pMessagePoller.reset();
 		_bInitialized = false;
 	}
 
 	void ChatSession::Save()
 	{
-		if (_bInitialized)
-			_logger->Save();
+		if (not _bInitialized)
+			return;
+
+		// Save log
+		_pLogger->Save();
+		
 	}
 
 	fig::uuid ChatSession::GetCharacterIdOf(Role role) const
@@ -114,21 +118,21 @@ namespace fig::chat
 
 	fig::optional_ref<MessagePoller> ChatSession::GetPoller() noexcept
 	{
-		if (_messagePoller)
-			return *_messagePoller;
+		if (_pMessagePoller)
+			return *_pMessagePoller;
 		return fig::nullref;
 	}
 
 	fig::optional_cref<ChatLogger> ChatSession::GetLogger() const
 	{
-		if (_logger)
-			return *_logger;
+		if (_pLogger)
+			return *_pLogger;
 		return fig::nullref;
 	}
 
 	std::optional<Message> ChatSession::GetMessageById(const fig::uuid& subMessageId) const noexcept
 	{
-		auto& log = _logger->GetLog().GetMessages();
+		auto& log = _pLogger->GetLog().GetMessages();
 		
 		for (int32_t i = toI(log.size()) - 1; i >= 0; --i)
 		{
@@ -150,7 +154,7 @@ namespace fig::chat
 
 	std::vector<Message> ChatSession::GetRecentMessages(size_t maxMessages) const noexcept
 	{
-		auto& log = _logger->GetLog().GetMessages();
+		auto& log = _pLogger->GetLog().GetMessages();
 		
 		if (maxMessages == 0uz)
 			maxMessages = std::numeric_limits<size_t>::max();
@@ -179,8 +183,8 @@ namespace fig::chat
 
 	void ChatSession::Update(float fElapsed) noexcept
 	{
-		if (_messagePoller)
-			_messagePoller->Update(fElapsed);
+		if (_pMessagePoller)
+			_pMessagePoller->Update(fElapsed);
 	}
 	
 } // namespace

@@ -43,16 +43,16 @@ namespace fig::io
 
 	void AssetManager::Shutdown()
 	{
-		// Cancel all worker threads
+		// Flush pending queue
 		{	std::scoped_lock lock(_pending_mutex);
 			while (!_pending.empty())
 			{
 				PendingRequest request = std::move(const_cast<PendingRequest&>(_pending.top()));
 				_pending.pop();
-//				request.promise->set_value(std::unexpected(AsyncLoadError::Canceled));
 			}
 		}
 
+		// Cancel all worker threads
 		for (auto& worker : _workers)
 			worker.request_stop();
 		_pending_cv.notify_all();

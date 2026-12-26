@@ -133,8 +133,6 @@ namespace fig::io
 			InvalidateCache(assetId);
 		}
 
-		void InvalidateCache(const fig::uuid& assetId) noexcept;
-
 		void InvalidateMeta(const fig::uuid& assetId) noexcept
 		{
 			_metaData.erase(assetId);
@@ -179,6 +177,8 @@ namespace fig::io
 	protected:
 		void Preload();
 		void DetectBrokenAssets();
+
+		void InvalidateCache(const fig::uuid& assetId) noexcept;
 
 		template <typename T>
 		AssetCacheBase<T>& GetCache()

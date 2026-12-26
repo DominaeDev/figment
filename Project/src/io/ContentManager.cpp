@@ -37,6 +37,7 @@ namespace fig::io
 		DEBUG_MEASURE_BEGIN("UserContentManager::Preload");
 		GetCache<fig::data::Character>().Preload();
 		GetCache<fig::data::ChatInstance>().Preload();
+		GetCache<fig::data::ChatLog>().Preload();
 		DEBUG_MEASURE_END();
 	}
 

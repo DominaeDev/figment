@@ -148,6 +148,7 @@ namespace fig::gui
 		menu.AddSeparator();
 	
 		menu.AddItem("Delete\u2026", Icon::DELETE)
+			.SetEnabled(not Global::GetChatOrchestrator().IsActiveSessionParticipant(characterId))
 			.SetDelegate([this, characterId, pCharacterCard] { 
 				OnDeleteCharacter(pCharacterCard);
 			});
@@ -158,12 +159,6 @@ namespace fig::gui
 	void CharacterCardList::OnDeleteCharacter(CardPtr pCard)
 	{
 		auto& characterId = pCard->GetAssetId();
-
-		if (Global::GetChatOrchestrator().IsActiveSessionParticipant(characterId))
-		{
-			ShowDialogBox("Cannot delete a character that is participating in an active chat.", DialogBoxType::Ok);
-			return;
-		}
 
 		ShowDialogBox(std::format("Are you sure you want to delete {}?\nThis action cannot be undone.", pCard->GetName()), DialogBoxType::ConfirmCancel,
 			[this, pCard](bool bOk) {

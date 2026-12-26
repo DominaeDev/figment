@@ -43,7 +43,7 @@ namespace fig::chat
 		ChatStaging _staging {};
 		ChatOptions _options {};
 		Context _context {};
-		std::unique_ptr<MessagePoller> _messagePoller {};
-		std::unique_ptr<ChatLogger> _logger {};
+		std::unique_ptr<MessagePoller> _pMessagePoller {};
+		std::unique_ptr<ChatLogger> _pLogger {};
 	};
 }

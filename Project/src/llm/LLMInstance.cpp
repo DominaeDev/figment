@@ -974,11 +974,16 @@ namespace fig::llm
 
 		if (stop_reason != StopReason::Completed)
 		{
+			fig::string message; // empty
+			if (subMessage.size() > 0 and not is_punctuation(subMessage.back()))
+				message = "...";
+
 			// Send completed
 			LockAndDo([&] {
 				_resultQueue.push(MessagePiece {
 					.id { responseId, subMessageId },
 					.identifier = responderId,
+					.content = message,
 					.role = responderRole,
 					.msgType = msgType,
 					.endOfMessage = true,
@@ -991,13 +996,21 @@ namespace fig::llm
 		// Remainder
 		if (non_empty(subMessage))
 		{
+			subMessage = ChatFormatter::UndressMessage(subMessage);
+			if (stop_reason == StopReason::UserHalt)
+			{
+				subMessage = rtrim(subMessage);
+				if (subMessage.size() > 0 and not is_punctuation(subMessage.back()))
+					subMessage.append("..."); // Indicates an abrupt end to the model
+			}
+
 			generatedResponses.push_back(GeneratedResponse {
 				.role = responderRole,
 				.msgType = msgType,
 				.responseId = responseId,
 				.subMessageId = subMessageId,
 				.identifier = responderId,
-				.content = ChatFormatter::UndressMessage(subMessage),
+				.content = subMessage,
 			});
 		}
 

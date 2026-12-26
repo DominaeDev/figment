@@ -121,6 +121,10 @@ namespace fig::chat
 						});
 					}
 				}
+
+				NotifyObservers(MessagePollerEvent {
+					.type = MessagePollerEvent::Type::PostUpdate,
+				});
 			}
 
 			for (auto& id : removedMessages)

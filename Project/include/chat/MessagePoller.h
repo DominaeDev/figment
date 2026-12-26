@@ -12,6 +12,7 @@ namespace fig::chat
 			ModifiedMessage,
 			EditedMessage,
 			RemovedMessage,
+			PostUpdate,
 		} type;
 
 		MessageId msgId;

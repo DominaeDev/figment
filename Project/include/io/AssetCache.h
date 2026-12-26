@@ -71,7 +71,7 @@ namespace fig::io
 				{
 					_assets.emplace(asset.id, std::move(try_load.value()));
 					_pAssetMngr->ReleaseAssetData(asset.id); // Data no longer needed
-					LogLn(std::format("Preloaded asset [{}] {} into cache.", _log_name, (fig::string)asset.id));
+//					LogLn(std::format("Preloaded asset [{}] {} into cache.", _log_name, (fig::string)asset.id));
 					continue;
 				}
 
@@ -84,7 +84,7 @@ namespace fig::io
 		optional_cref<T> Get(const fig::uuid& assetId) override
 		{
 			if (auto itCache = _assets.find(assetId); itCache != _assets.cend())
-				return itCache->second;
+				return fig::optional_cref<data_type>(itCache->second);
 
 			if (auto try_asset = _pAssetMngr->FindAsset(assetId, _asset_type))
 			{
